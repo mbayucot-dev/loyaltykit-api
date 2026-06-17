@@ -1,0 +1,312 @@
+generator client {
+  // Prisma 7 generator (Rust-free). cjs + nodejs keeps it CommonJS-compatible for our
+  // tsc/Nest build; emitted into src so the compiled dist picks it up via path alias.
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  // Prisma 7 removed schema-level connection URLs. The runtime client connects via the
+  // @prisma/adapter-pg driver adapter (DATABASE_URL → the RLS app role, see prisma.service.ts);
+  // migrations use the direct owner connection from prisma.config.ts (datasource.url = DIRECT_URL).
+  provider = "postgresql"
+}
+
+model Tenant {
+  id        String    @id @default(cuid())
+  refCode   String    @unique // human-readable tracking code, e.g. TNT-7F3K9Q2A
+  name      String
+  slug      String    @unique
+  logoUrl   String?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  users               User[]
+  members             Member[]
+  rewards             Reward[]
+  campaigns           Campaign[]
+  rewardTransactions  RewardTransaction[]
+  outboxEvents        OutboxEvent[]
+  chatMessages        ChatMessage[]
+  permissionGrants    PermissionGrant[]
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  name            String?
+  tenantId        String
+  role            Role     @default(MEMBER)
+  isPlatformAdmin Boolean  @default(false) // can switch tenants (cross-tenant access)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  refreshTokens RefreshToken[]
+  sentMessages     ChatMessage[] @relation("sentMessages")
+  receivedMessages ChatMessage[] @relation("receivedMessages")
+  permissionGrants PermissionGrant[]
+
+  @@index([tenantId])
+}
+
+enum GrantEffect {
+  ALLOW
+  DENY
+}
+
+// Per-user RBAC override on top of the role baseline (composed by CASL). ALLOW grants extra
+// abilities; DENY revokes them. (action, subject) are CASL terms.
+model PermissionGrant {
+  id        String      @id @default(cuid())
+  tenantId  String
+  userId    String
+  action    String // create | read | update | delete | manage
+  subject   String // Member | Reward | Campaign | RewardTransaction | User | all
+  effect    GrantEffect
+  createdAt DateTime    @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, action, subject])
+  @@index([tenantId, userId])
+}
+
+// Direct (1:1) real-time chat between staff users within a tenant.
+model ChatMessage {
+  id          String   @id @default(cuid())
+  tenantId    String
+  senderId    String
+  recipientId String
+  body        String
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  sender    User   @relation("sentMessages", fields: [senderId], references: [id])
+  recipient User   @relation("receivedMessages", fields: [recipientId], references: [id])
+
+  // Thread lookup: messages between two users, newest last.
+  @@index([tenantId, senderId, recipientId, createdAt])
+  @@index([tenantId, recipientId, createdAt])
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  MEMBER
+}
+
+// Refresh tokens — stored hashed, rotated on use, revocable.
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String? // id of the token this one was rotated into
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// Loyalty program members (the reward audience) — distinct from staff Users.
+model Member {
+  id            String   @id @default(cuid())
+  refCode       String   @unique // e.g. MBR-7F3K9Q2A
+  tenantId      String
+  email         String
+  firstName     String?
+  lastName      String?
+  birthDate     DateTime @db.Date
+  birthMonth    Int // 1–12, derived from birthDate — indexed for audience filters
+  pointsBalance Int       @default(0)
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  transactions RewardTransaction[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, birthMonth])
+  @@index([tenantId, birthDate])
+  @@index([tenantId, createdAt]) // default list ordering (tenant-scoped, newest-first)
+  @@index([deletedAt])
+}
+
+enum RewardType {
+  VOUCHER
+  POINTS
+}
+
+model Reward {
+  id           String     @id @default(cuid())
+  refCode      String     @unique // e.g. RWD-7F3K9Q2A
+  tenantId     String
+  name         String
+  type         RewardType
+  pointsValue  Int? // set when type = POINTS
+  voucherValue String? // set when type = VOUCHER (e.g. "$10 off")
+  merchant     String?
+  validFrom    DateTime
+  validTo      DateTime
+  version      Int        @default(0)
+  deletedAt    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  campaigns    CampaignReward[]
+  transactions RewardTransaction[]
+
+  @@index([tenantId])
+  @@index([deletedAt])
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum CampaignFrequency {
+  ONCE
+  MONTHLY
+  YEARLY
+}
+
+model Campaign {
+  id        String            @id @default(cuid())
+  refCode   String            @unique // e.g. CMP-7F3K9Q2A
+  tenantId  String
+  name      String
+  status    CampaignStatus    @default(DRAFT)
+  frequency CampaignFrequency @default(ONCE)
+
+  // Audience filters (typed; null = no constraint)
+  minAge     Int?
+  maxAge     Int?
+  birthMonth Int? // 1–12
+
+  startsAt  DateTime
+  endsAt    DateTime
+  version   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  rewards      CampaignReward[]
+  transactions RewardTransaction[]
+
+  @@index([tenantId, status])
+}
+
+// Join table — a campaign grants one or more rewards.
+model CampaignReward {
+  campaignId String
+  rewardId   String
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  reward   Reward   @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, rewardId])
+  @@index([rewardId])
+}
+
+enum TransactionStatus {
+  ISSUED
+  FAILED
+}
+
+// A reward issued to a member by a campaign run.
+model RewardTransaction {
+  id           String            @id @default(cuid())
+  refCode      String            @unique // e.g. TXN-7F3K9Q2A
+  tenantId     String
+  memberId     String
+  campaignId   String
+  rewardId     String
+  type         RewardType
+  pointsAwarded Int?
+  voucherCode  String?
+  status       TransactionStatus @default(ISSUED)
+  issuedAt     DateTime          @default(now())
+
+  // `${campaignId}:${memberId}:${rewardId}:${period}` — guarantees exactly-once per cadence bucket
+  idempotencyKey String @unique
+
+  // The ledger is immutable: deleting a member/campaign/reward is RESTRICTed so issued
+  // rewards (an audit trail) are never silently destroyed.
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  member   Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  reward   Reward   @relation(fields: [rewardId], references: [id], onDelete: Restrict)
+
+  // Indexes carry issuedAt so the "list, newest first" access patterns are index-ordered.
+  @@index([tenantId, issuedAt])
+  @@index([tenantId, campaignId, issuedAt])
+  @@index([memberId, issuedAt])
+}
+
+// Transactional outbox — reward issuance emits events here, drained by the relay.
+model OutboxEvent {
+  id          String    @id @default(cuid())
+  tenantId    String
+  eventType   String
+  payload     Json
+  attempts    Int       @default(0)
+  claimedAt   DateTime?
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([processedAt, claimedAt])
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  RESTORE
+}
+
+// PaperTrail-style audit log: who changed what, when. Append-only and intentionally
+// denormalized (no FKs) so it survives deletion of the records it describes.
+model AuditLog {
+  id        String      @id @default(cuid())
+  tenantId  String?
+  entity    String // "Member", "Reward", "Campaign", "Tenant"
+  entityId  String
+  action    AuditAction
+  actorId   String? // the user who made the change (from request context)
+  changes   Json? // the fields that changed / a snapshot
+  createdAt DateTime    @default(now())
+
+  @@index([tenantId, entity, entityId, createdAt])
+  @@index([entity, entityId])
+}
+
+// Idempotency — store request results keyed by (tenant, client-provided key).
+// Scoped by tenantId so the same key in two tenants never collides or replays cross-tenant.
+model IdempotencyKey {
+  tenantId   String
+  key        String
+  statusCode Int
+  response   Json
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@id([tenantId, key])
+  @@index([expiresAt])
+}

@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Minimal permissions — only read source code. Specific jobs elevate only what they need.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: lint + build + unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:cov
+      # Security gate: fail on high/critical in production deps; dev tooling tracked by Dependabot.
+      - run: npm run security:audit
+
+  e2e:
+    name: e2e (postgres + redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: loyaltykit
+          POSTGRES_PASSWORD: loyaltykit
+          POSTGRES_DB: loyaltykit_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U loyaltykit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Runtime connects as the RLS-enforced loyaltykit_app role (created by the init migration).
+      DATABASE_URL: postgresql://loyaltykit_app:loyaltykit_app_pw@localhost:5432/loyaltykit_dev?statement_timeout=10000
+      # Owner (superuser) connection for migrations + seed; also creates the loyaltykit_app role.
+      DIRECT_URL: postgresql://loyaltykit:loyaltykit@localhost:5432/loyaltykit_dev
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-dummy-secret-min-32-chars-long-xxxxx
+      FRONTEND_URL: http://localhost:4000
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npx prisma db seed
+      - run: npm run test:e2e
