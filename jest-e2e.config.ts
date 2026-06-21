@@ -8,8 +8,6 @@ const config: Config = {
   moduleNameMapper: { "^@/(.*)$": "<rootDir>/src/$1" },
   testEnvironment: "node",
   testTimeout: 30000,
-  // External connections (BullMQ/Redis) can keep handles open after teardown.
-  forceExit: true,
 };
 
 export default config;

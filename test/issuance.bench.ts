@@ -82,11 +82,12 @@ async function main() {
   });
 
   const counter: any = { inc: () => {} };
+  const histogram: any = { startTimer: () => () => {} };
   // Stub queue: the planner calls queue.add(ISSUE_BATCH, …); we collect those jobs and run them
   // through the same processor in-process — the two-phase (planner → batch) flow, end to end.
   const batches: any[] = [];
   const queueStub: any = { add: (name: string, data: any) => { batches.push({ name, data }); return Promise.resolve(); } };
-  const processor = new IssuanceProcessor(prisma as any, tenantStub, loyaltyStub, queueStub, counter, counter);
+  const processor = new IssuanceProcessor(prisma as any, tenantStub, loyaltyStub, queueStub, queueStub, counter, counter, histogram);
 
   const runCampaign = async (): Promise<number> => {
     batches.length = 0;
