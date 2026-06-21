@@ -51,4 +51,55 @@ describe("CacheService", () => {
     await svc.onApplicationShutdown();
     expect(mockRedis.quit).toHaveBeenCalled();
   });
+
+  describe("getOrSet — singleflight stampede protection", () => {
+    it("returns cached value without calling fn on a cache hit", async () => {
+      const svc = new CacheService({ getOrThrow: () => "redis://localhost:6379" } as any, { inc: jest.fn() } as any);
+      await svc.set("hit-key", { x: 1 }, 60);
+      const fn = jest.fn().mockResolvedValue({ x: 99 });
+      const result = await svc.getOrSet("hit-key", 60, fn);
+      expect(result).toEqual({ x: 1 });
+      expect(fn).not.toHaveBeenCalled();
+    });
+
+    it("calls fn once and caches the result on a miss", async () => {
+      const svc = new CacheService({ getOrThrow: () => "redis://localhost:6379" } as any, { inc: jest.fn() } as any);
+      const fn = jest.fn().mockResolvedValue({ computed: true });
+      const result = await svc.getOrSet("miss-key", 60, fn);
+      expect(result).toEqual({ computed: true });
+      expect(fn).toHaveBeenCalledTimes(1);
+      // Value is now in cache — subsequent get returns it.
+      expect(await svc.get("miss-key")).toEqual({ computed: true });
+    });
+
+    it("deduplicates concurrent callers — fn is called only once per key", async () => {
+      const svc = new CacheService({ getOrThrow: () => "redis://localhost:6379" } as any, { inc: jest.fn() } as any);
+      let resolveCompute!: (v: string) => void;
+      const computePromise = new Promise<string>((res) => { resolveCompute = res; });
+      const fn = jest.fn().mockReturnValue(computePromise);
+
+      // Fire 5 concurrent getOrSet calls before fn resolves.
+      const calls = Array.from({ length: 5 }, () => svc.getOrSet("flight-key", 60, fn));
+
+      // Resolve the single in-flight computation.
+      resolveCompute("result-value");
+      const results = await Promise.all(calls);
+
+      // fn was called exactly once despite 5 concurrent misses.
+      expect(fn).toHaveBeenCalledTimes(1);
+      // All callers received the same value.
+      expect(results).toEqual(Array(5).fill("result-value"));
+    });
+
+    it("propagates fn errors and clears the inflight entry so the next call retries", async () => {
+      const svc = new CacheService({ getOrThrow: () => "redis://localhost:6379" } as any, { inc: jest.fn() } as any);
+      const fn = jest.fn().mockRejectedValue(new Error("db down"));
+      await expect(svc.getOrSet("err-key", 60, fn)).rejects.toThrow("db down");
+      // Inflight entry was cleared — a subsequent call retries fn.
+      fn.mockResolvedValue({ recovered: true });
+      const result = await svc.getOrSet("err-key", 60, fn);
+      expect(result).toEqual({ recovered: true });
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+  });
 });
