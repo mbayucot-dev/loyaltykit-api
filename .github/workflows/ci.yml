@@ -13,12 +13,16 @@ jobs:
     name: lint + build + unit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # SHA-pinned to prevent tag-moving supply-chain attacks. Update SHAs when bumping major versions.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Explicit generate so the build never silently depends on @prisma/client's postinstall
+      # side-effect (which varies by Prisma version and npm lifecycle config).
+      - run: npm run prisma:generate
       - run: npm run lint
       - run: npm run build
       - run: npm run test:cov
@@ -26,8 +30,12 @@ jobs:
       - run: npm run security:audit
 
   e2e:
-    name: e2e (postgres + redis)
+    name: e2e run ${{ matrix.run }} (postgres + redis)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2]
     services:
       postgres:
         image: postgres:17-alpine
@@ -61,12 +69,23 @@ jobs:
       FRONTEND_URL: http://localhost:4000
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # SHA-pinned to prevent tag-moving supply-chain attacks. Update SHAs when bumping major versions.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run prisma:generate
       - run: npx prisma migrate deploy
       - run: npx prisma db seed
+      # Schema drift check: fails if schema.prisma and the applied migrations have diverged.
+      # A clean repo exits 0; a forgotten migration exits 1 and surfaces the diff.
+      - name: Check for schema drift
+        run: |
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "$DIRECT_URL" \
+            --exit-code
       - run: npm run test:e2e
