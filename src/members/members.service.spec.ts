@@ -28,6 +28,18 @@ describe("MembersService", () => {
     expect(prisma.member.findMany.mock.calls[0][0].where.OR).toBeDefined();
   });
 
+  it("orders by a whitelisted sort column + direction", async () => {
+    const { service, prisma } = make();
+    await service.findAll(1, 10, undefined, "email", "asc");
+    expect(prisma.member.findMany.mock.calls[0][0].orderBy).toEqual({ email: "asc" });
+  });
+
+  it("falls back to createdAt desc for an unknown sort column", async () => {
+    const { service, prisma } = make();
+    await service.findAll(1, 10, undefined, "ssn", "asc");
+    expect(prisma.member.findMany.mock.calls[0][0].orderBy).toEqual({ createdAt: "desc" });
+  });
+
   it("creates a member and derives birthMonth", async () => {
     const { service, prisma } = make();
     prisma.member.findFirst.mockResolvedValueOnce(null); // no existing

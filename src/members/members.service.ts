@@ -5,9 +5,11 @@ import { TenantService } from "@/common/cls/tenant.service";
 import { AuditService } from "@/audit/audit.service";
 import { ConflictError, NotFoundError } from "@/common/errors/domain.error";
 import { refCode, REF_PREFIX } from "@/common/ref-code";
-import { parsePage, parseLimit } from "@/common/list-params";
+import { parsePage, parseLimit, parseSort } from "@/common/list-params";
 import type { CreateMemberDto } from "./dto/create-member.dto";
 import type { UpdateMemberDto } from "./dto/update-member.dto";
+
+const MEMBER_SORTABLE = ["email", "firstName", "lastName", "pointsBalance", "createdAt"] as const;
 
 @Injectable()
 export class MembersService {
@@ -17,12 +19,13 @@ export class MembersService {
     private readonly audit: AuditService,
   ) {}
 
-  async findAll(page = 1, limit = 20, search?: string) {
+  async findAll(page = 1, limit = 20, search?: string, sort?: string, dir?: string) {
     // Offset pagination is intentional: the UI's bounded page/limit/total contract depends on
     // it. True keyset would be cheaper at depth but needs a coordinated frontend change.
     page = parsePage(page);
     limit = parseLimit(limit);
     const { tenantId } = this.tenant.require();
+    const orderBy = parseSort(sort, dir, MEMBER_SORTABLE, { createdAt: "desc" });
     const where: Prisma.MemberWhereInput = {
       tenantId,
       deletedAt: null,
@@ -38,7 +41,7 @@ export class MembersService {
     // Sequential (not $transaction array) so each query carries its own RLS tenant GUC.
     const data = await this.prisma.member.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy,
       skip: (page - 1) * limit,
       take: limit,
     });

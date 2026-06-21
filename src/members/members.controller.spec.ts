@@ -19,14 +19,14 @@ describe("MembersController", () => {
   } as any;
   const c = new MembersController(members);
 
-  it("coerces query params and delegates", async () => {
-    await c.findAll("2", "5", "ali");
-    expect(members.findAll).toHaveBeenCalledWith(2, 5, "ali");
+  it("coerces query params and passes search + sort + dir through", async () => {
+    await c.findAll("2", "5", "ali", "email", "asc");
+    expect(members.findAll).toHaveBeenCalledWith(2, 5, "ali", "email", "asc");
   });
 
   it("applies query defaults when params are omitted", async () => {
     await c.findAll();
-    expect(members.findAll).toHaveBeenCalledWith(1, 20, undefined);
+    expect(members.findAll).toHaveBeenCalledWith(1, 20, undefined, undefined, undefined);
   });
 
   it("delegates create/update/remove", async () => {
