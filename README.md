@@ -1,10 +1,9 @@
-# 🎟️ loyaltykit-api
+# loyaltykit-api
 
-A **multi-tenant loyalty & rewards platform API** built with
+A **multi-tenant loyalty and rewards platform API** built with
 [NestJS](https://nestjs.com) + [Prisma](https://www.prisma.io) on PostgreSQL and
-Redis. Tenants run their own loyalty programs — members, point issuance,
-campaigns, and redeemable rewards — with strict data isolation, role-based
-access, and a real-time layer for staff/member messaging.
+Redis. Tenants run their own loyalty programs with members, point issuance,
+campaigns, redeemable rewards, role-based access, and staff/member messaging.
 
 Tech stack: NestJS 11 · Prisma 7 · PostgreSQL 17 · Redis 7 · TypeScript · Socket.IO · BullMQ · CASL · Zod · Jest · Docker.
 
@@ -13,7 +12,7 @@ project that deploys to Vercel and talks to this API.
 
 ## Features
 
-- **Tenant isolation at the database** via **PostgreSQL Row-Level Security** — the runtime connects as the restricted `loyaltykit_app` role, and every request/job sets the active tenant before tenant-scoped queries.
+- **Tenant isolation at the database** via **PostgreSQL Row-Level Security**. The runtime connects as the restricted `loyaltykit_app` role, and every request/job sets the active tenant before tenant-scoped queries.
 - **Transactional outbox** for reliable event publishing, drained by a background relay.
 - **Tenant-scoped idempotency** so retried issuance/redemption requests can't double-apply.
 - **Single writer for `Member.pointsBalance`**: the issuance worker hands computed deltas to `LoyaltyService`, and a daily reconciliation cron detects and reports balance drift.
@@ -90,9 +89,9 @@ Copy `.env.example` to `.env` and adjust as needed.
 | `PORT` | HTTP port the API listens on |
 | `FRONTEND_URL` | Allowed CORS origin for the frontend |
 | `LOG_LEVEL` | Pino log level (e.g. `info`) |
-| `SENTRY_DSN` | Optional — Sentry project DSN to enable error reporting |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional — OTLP collector endpoint to enable OpenTelemetry export |
-| `FF_<FLAG>` | Optional — `true`/`false` override for an in-code feature-flag default |
+| `SENTRY_DSN` | Optional Sentry project DSN to enable error reporting |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional OTLP collector endpoint to enable OpenTelemetry export |
+| `FF_<FLAG>` | Optional `true`/`false` override for an in-code feature-flag default |
 
 ### Production
 
@@ -113,4 +112,4 @@ job so app pods never have owner-level DB credentials.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

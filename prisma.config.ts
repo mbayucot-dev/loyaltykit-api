@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 // Prisma 7 moved CLI config out of package.json's `prisma` block into this file.
 export default defineConfig({
@@ -11,7 +11,9 @@ export default defineConfig({
   },
   // Migrations + seed use the direct owner connection (bypasses RLS, writes cross-tenant).
   // The runtime client uses DATABASE_URL (the RLS-enforced app role) via schema.prisma.
+  // `prisma generate` only reads the schema (no DB connection), so fall back to a placeholder
+  // when DIRECT_URL is unset (e.g. the CI build/typecheck job); migrate/seed supply the real value.
   datasource: {
-    url: env("DIRECT_URL"),
+    url: process.env.DIRECT_URL ?? "postgresql://placeholder:placeholder@localhost:5432/placeholder",
   },
 });

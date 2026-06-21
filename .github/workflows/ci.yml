@@ -80,12 +80,12 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npx prisma db seed
       # Schema drift check: fails if schema.prisma and the applied migrations have diverged.
-      # A clean repo exits 0; a forgotten migration exits 1 and surfaces the diff.
+      # Diffs the deployed datasource (from prisma.config.ts, post-migrate-deploy) against the
+      # schema. A clean repo exits 0; a forgotten migration exits non-zero and surfaces the diff.
       - name: Check for schema drift
         run: |
           npx prisma migrate diff \
-            --from-migrations prisma/migrations \
-            --to-schema-datamodel prisma/schema.prisma \
-            --shadow-database-url "$DIRECT_URL" \
+            --from-config-datasource \
+            --to-schema prisma/schema.prisma \
             --exit-code
       - run: npm run test:e2e
