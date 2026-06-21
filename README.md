@@ -73,7 +73,7 @@ The API is served under a global `/api` prefix with URI versioning (default `v1`
 ```bash
 npm test                  # unit tests (Jest)
 npm run test:cov          # with coverage (80% threshold)
-npm run test:e2e          # end-to-end tests; global setup runs migrate deploy + seed
+npm run test:e2e          # end-to-end tests; global setup resets the local test DB, migrates, and seeds
 ```
 
 ## Configuration

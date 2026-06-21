@@ -6,7 +6,7 @@ import { AppModule } from "@/app.module";
 /**
  * Security regression suite — each test guards a specific production security property.
  * Run against the real app + Docker Postgres/Redis with the seeded Acme + Globex tenants.
- * Run the stack first: `make dev-up`. Jest globalSetup runs migrate deploy + seed.
+ * Run the stack first: `make dev-up`. Jest globalSetup resets the local test DB, migrates, and seeds.
  */
 describe("Security regressions (e2e)", () => {
   let app: INestApplication;

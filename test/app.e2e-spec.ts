@@ -5,7 +5,7 @@ import { AppModule } from "@/app.module";
 
 /**
  * End-to-end tests against the real app + Docker Postgres/Redis.
- * Run the stack first: `make dev-up`. Jest globalSetup runs migrate deploy + seed.
+ * Run the stack first: `make dev-up`. Jest globalSetup resets the local test DB, migrates, and seeds.
  */
 describe("Loyalty Showcase (e2e)", () => {
   let app: INestApplication;
