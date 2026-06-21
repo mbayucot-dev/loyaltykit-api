@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    // deleteOutDir wipes dist on every build, but the incremental .tsbuildinfo lives at the
+    // repo root and survives — so an incremental rebuild would skip emit and leave dist empty.
+    // Disable incremental here so the prod build always emits dist/main.js.
+    "incremental": false
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "test", "**/*.spec.ts"]
+}
