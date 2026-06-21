@@ -55,17 +55,28 @@ import { FeatureFlagsModule } from "./feature-flags/feature-flags.module";
     // Redis-backed rate limiting so the limit is enforced across all instances.
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        throttlers: [{ ttl: 60_000, limit: 100 }],
-        storage: new ThrottlerStorageRedisService(createRedis(config.getOrThrow("REDIS_URL"))),
-        // Disabled under test so the shared-Redis counter doesn't make e2e/CI flaky.
-        skipIf: () => config.get("NODE_ENV") === "test",
-      }),
+      useFactory: (config: ConfigService) => {
+        const isTest = config.get("NODE_ENV") === "test";
+        return {
+          throttlers: [{ ttl: 60_000, limit: 100 }],
+          // In test envs: omit the Redis storage entirely so no connection is created.
+          // ThrottlerStorageRedisService connects in its constructor and holds the handle even
+          // when throttling is skipped — this prevents open-handle failures in Jest e2e suites.
+          ...(!isTest && {
+            storage: new ThrottlerStorageRedisService(createRedis(config.getOrThrow("REDIS_URL"))),
+          }),
+          skipIf: () => isTest,
+        };
+      },
     }),
     ScheduleModule.forRoot(),
     BullModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({ connection: redisOptions(config.getOrThrow("REDIS_URL")) }),
+      // maxRetriesPerRequest must be null for BullMQ connections — BullMQ manages its own
+      // per-command retry logic internally and breaks when ioredis retries at the client level.
+      useFactory: (config: ConfigService) => ({
+        connection: redisOptions(config.getOrThrow("REDIS_URL"), { maxRetriesPerRequest: null }),
+      }),
     }),
     PrismaModule,
     TenantModule,
