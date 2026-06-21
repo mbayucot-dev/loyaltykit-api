@@ -37,6 +37,8 @@ describe("validateEnv", () => {
   });
 
   it("accepts a hardened production config", () => {
-    expect(() => validateEnv({ ...base, NODE_ENV: "production" })).not.toThrow();
+    // A hardened prod config sets a real secret, a non-localhost frontend, and a metrics token
+    // (all three production guards must be satisfied).
+    expect(() => validateEnv({ ...base, NODE_ENV: "production", METRICS_TOKEN: "prod-metrics-token" })).not.toThrow();
   });
 });

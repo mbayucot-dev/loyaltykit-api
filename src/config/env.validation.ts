@@ -28,6 +28,9 @@ export const envSchema = z.object({
     if (/^https?:\/\/(localhost|127\.0\.0\.1)/.test(env.FRONTEND_URL)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["FRONTEND_URL"], message: "FRONTEND_URL must not point at localhost in production" });
     }
+    if (!env.METRICS_TOKEN) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["METRICS_TOKEN"], message: "METRICS_TOKEN is required in production to secure the /metrics endpoint" });
+    }
   });
 
 export type Env = z.infer<typeof envSchema>;
