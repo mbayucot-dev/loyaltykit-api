@@ -21,7 +21,9 @@ export class AbilitiesController {
   @Get()
   @ApiOperation({ summary: "Current user's effective CASL ability rules" })
   async mine(@CurrentUser() user: AuthUser) {
-    const grants = await this.prisma.permissionGrant.findMany({ where: { userId: user.id } });
+    const grants = await this.prisma.permissionGrant.findMany({
+      where: { userId: user.id, tenantId: user.tenantId },
+    });
     const ability = this.factory.build(user.role, grants);
     return { role: user.role, rules: ability.rules };
   }

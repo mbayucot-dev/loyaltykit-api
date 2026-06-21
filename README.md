@@ -6,14 +6,14 @@ Redis. Tenants run their own loyalty programs — members, point issuance,
 campaigns, and redeemable rewards — with strict data isolation, role-based
 access, and a real-time layer for staff/member messaging.
 
-Tech stack: NestJS 10 · Prisma 5 · PostgreSQL 17 · Redis 7 · TypeScript · Socket.IO · BullMQ · CASL · Zod · Jest · Docker.
+Tech stack: NestJS 11 · Prisma 7 · PostgreSQL 17 · Redis 7 · TypeScript · Socket.IO · BullMQ · CASL · Zod · Jest · Docker.
 
 The frontend ([`loyaltykit-app`](../loyaltykit-app), Next.js) is a separate
 project that deploys to Vercel and talks to this API.
 
 ## Features
 
-- **Tenant isolation at the database** via **PostgreSQL Row-Level Security** — the runtime connects as a restricted `app_user`, and every query is scoped to the active tenant.
+- **Tenant isolation at the database** via **PostgreSQL Row-Level Security** — the runtime connects as the restricted `loyaltykit_app` role, and every request/job sets the active tenant before tenant-scoped queries.
 - **Transactional outbox** for reliable event publishing, drained by a background relay.
 - **Tenant-scoped idempotency** so retried issuance/redemption requests can't double-apply.
 - **Single writer for `Member.pointsBalance`**: the issuance worker hands computed deltas to `LoyaltyService`, and a daily reconciliation cron detects and reports balance drift.
@@ -66,14 +66,14 @@ The API is served under a global `/api` prefix with URI versioning (default `v1`
 | `/api/v1/...` | Versioned REST resources (auth, tenants, members, rewards, campaigns, issuance, transactions, …) |
 | `/docs` | Swagger / OpenAPI UI |
 | `/api/health` | Liveness/readiness probe (unversioned, stable for orchestrators) |
-| `/api/v1/metrics` | Prometheus metrics |
+| `/api/metrics` | Prometheus metrics |
 
 ## Testing
 
 ```bash
 npm test                  # unit tests (Jest)
 npm run test:cov          # with coverage (80% threshold)
-npm run test:e2e          # end-to-end tests
+npm run test:e2e          # end-to-end tests; global setup runs migrate deploy + seed
 ```
 
 ## Configuration
@@ -96,18 +96,20 @@ Copy `.env.example` to `.env` and adjust as needed.
 
 ### Production
 
-The included `Dockerfile` builds a slim, non-root runtime image that applies
-migrations on boot, then serves the compiled app. The `docker-compose.yml`
-`prod` profile additionally runs the API behind **PgBouncer** (transaction
-pooling) so a multi-instance deployment can't exhaust Postgres connections:
+The included `Dockerfile` builds a slim, non-root runtime image. Migrations run
+as a separate one-shot `migrate` stage/service with the owner `DIRECT_URL`; the
+API runtime starts without owner DB access. The `docker-compose.yml` `prod`
+profile additionally runs the API behind **PgBouncer** (transaction pooling) so
+a multi-instance deployment can't exhaust Postgres connections:
 
 ```bash
 docker compose --profile prod up --build
 ```
 
-In production, inject `JWT_SECRET` from a secret manager and point
-`DATABASE_URL` at the pooler (`?pgbouncer=true`) while `DIRECT_URL` targets
-Postgres directly for migrations.
+In production, inject `JWT_SECRET`, `METRICS_TOKEN`, database passwords, and
+other secrets from a secret manager. Point `DATABASE_URL` at the pooler
+(`?pgbouncer=true`) as `loyaltykit_app`; keep `DIRECT_URL` only on the migration
+job so app pods never have owner-level DB credentials.
 
 ## License
 

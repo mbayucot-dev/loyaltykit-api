@@ -7,7 +7,7 @@ export default defineConfig({
   migrations: {
     path: "prisma/migrations",
     // P7 no longer auto-seeds; this runs on `migrate reset`/`dev` and `prisma db seed`.
-    seed: "ts-node prisma/seed.ts",
+    seed: "ts-node -r tsconfig-paths/register prisma/seed.ts",
   },
   // Migrations + seed use the direct owner connection (bypasses RLS, writes cross-tenant).
   // The runtime client uses DATABASE_URL (the RLS-enforced app role) via schema.prisma.

@@ -5,7 +5,7 @@ import { AppModule } from "@/app.module";
 
 /**
  * End-to-end tests against the real app + Docker Postgres/Redis.
- * Run the stack first: `make dev-up && npx prisma db seed`.
+ * Run the stack first: `make dev-up`. Jest globalSetup runs migrate deploy + seed.
  */
 describe("Loyalty Showcase (e2e)", () => {
   let app: INestApplication;
