@@ -3,7 +3,7 @@ import { Processor, WorkerHost, OnWorkerEvent, InjectQueue } from "@nestjs/bullm
 import { Job, Queue } from "bullmq";
 import { randomBytes } from "node:crypto";
 import { InjectMetric } from "@willsoto/nestjs-prometheus";
-import type { Counter } from "prom-client";
+import type { Counter, Histogram } from "prom-client";
 import { CampaignStatus, Prisma, RewardType } from "@/generated/prisma/client";
 import { PrismaService } from "@/prisma/prisma.service";
 import { TenantService } from "@/common/cls/tenant.service";
@@ -11,8 +11,10 @@ import { LoyaltyService } from "@/loyalty/loyalty.service";
 import { audienceWhere } from "@/campaigns/audience";
 import { refCode, REF_PREFIX } from "@/common/ref-code";
 import {
-  ISSUANCE_QUEUE, ISSUE_BATCH, ISSUE_PAGE_SIZE, BATCH_CONCURRENCY,
-  batchJobId, idempotencyKey, periodKey, type IssueCampaignJob, type IssueBatchJob,
+  BATCH_CONCURRENCY, BATCH_RATE_LIMIT, DEAD_LETTER_QUEUE,
+  ISSUANCE_QUEUE, ISSUE_BATCH, ISSUE_PAGE_SIZE,
+  batchJobId, idempotencyKey, periodKey,
+  type IssueCampaignJob, type IssueBatchJob,
 } from "./issuance.constants";
 
 type RewardRow = { id: string; type: RewardType; pointsValue: number | null; deletedAt: Date | null };
@@ -26,8 +28,11 @@ type AnyJob = IssueCampaignJob | IssueBatchJob;
  * Fairness is interleaving-based, not strict: many small batches share one FIFO queue under
  * bounded worker concurrency, so no campaign hogs a worker and a whale tenant can't
  * head-of-line-block others. It's not weighted — more batches still means more worker time.
+ *
+ * Rate limiter (BATCH_RATE_LIMIT): caps how fast this worker drains the queue so a sudden
+ * burst of campaign batches can't saturate the DB connection pool.
  */
-@Processor(ISSUANCE_QUEUE, { concurrency: BATCH_CONCURRENCY })
+@Processor(ISSUANCE_QUEUE, { concurrency: BATCH_CONCURRENCY, limiter: BATCH_RATE_LIMIT })
 export class IssuanceProcessor extends WorkerHost {
   private readonly logger = new Logger(IssuanceProcessor.name);
 
@@ -36,13 +41,16 @@ export class IssuanceProcessor extends WorkerHost {
     private readonly tenant: TenantService,
     private readonly loyalty: LoyaltyService,
     @InjectQueue(ISSUANCE_QUEUE) private readonly queue: Queue,
+    @InjectQueue(DEAD_LETTER_QUEUE) private readonly dlq: Queue,
     @InjectMetric("rewards_issued_total") private readonly rewardsIssued: Counter<string>,
     @InjectMetric("issuance_jobs_failed_total") private readonly jobsFailed: Counter<string>,
+    @InjectMetric("issuance_batch_duration_seconds") private readonly batchDuration: Histogram<string>,
   ) {
     super();
   }
 
-  // Dead-letter + alert: count only once retries are exhausted (BullMQ keeps the failed job per removeOnFail).
+  // Dead-letter + alert: count only once retries are exhausted. Move the job to the
+  // dead-letter queue for operational inspection and potential replay.
   @OnWorkerEvent("failed")
   onFailed(job: Job<AnyJob>, err: Error) {
     const exhausted = job.attemptsMade >= (job.opts.attempts ?? 1);
@@ -51,15 +59,28 @@ export class IssuanceProcessor extends WorkerHost {
     this.logger.error(
       `DLQ: issuance job ${job.id} (${job.name}, campaign ${job.data.campaignId}) failed permanently after ${job.attemptsMade} attempts: ${err.message}`,
     );
+    // Move to dead-letter queue for inspection. Fire-and-forget: DLQ enqueue failure must
+    // not mask the original error or block the worker event loop.
+    this.dlq
+      .add(job.name, {
+        ...job.data,
+        _dlq: { originalQueue: ISSUANCE_QUEUE, originalJobId: job.id, error: err.message },
+      }, { removeOnComplete: false, removeOnFail: false })
+      .catch((e: Error) => this.logger.warn(`Failed to enqueue DLQ job: ${e.message}`));
   }
 
   // Run within a CLS tenant scope so RLS policies are satisfied for this job's tenant.
-  process(job: Job<AnyJob>): Promise<number> {
-    return this.tenant.runAsTenant(job.data.tenantId, () =>
-      job.name === ISSUE_BATCH
-        ? this.runBatch(job.data as IssueBatchJob)
-        : this.plan(job.data as IssueCampaignJob),
-    );
+  async process(job: Job<AnyJob>): Promise<number> {
+    const end = this.batchDuration.startTimer();
+    try {
+      return await this.tenant.runAsTenant(job.data.tenantId, () =>
+        job.name === ISSUE_BATCH
+          ? this.runBatch(job.data as IssueBatchJob)
+          : this.plan(job.data as IssueCampaignJob),
+      );
+    } finally {
+      end();
+    }
   }
 
   // Planner: validate the campaign, then keyset-page member IDs and enqueue one ISSUE_BATCH per

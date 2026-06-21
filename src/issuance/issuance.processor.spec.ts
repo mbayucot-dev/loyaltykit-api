@@ -1,5 +1,5 @@
 import { IssuanceProcessor } from "./issuance.processor";
-import { ISSUE_CAMPAIGN, ISSUE_BATCH } from "./issuance.constants";
+import { ISSUE_CAMPAIGN, ISSUE_BATCH, ISSUANCE_QUEUE } from "./issuance.constants";
 
 const planJob: any = { name: ISSUE_CAMPAIGN, data: { campaignId: "c1", tenantId: "t1" } };
 const batchJob = (memberIds: string[], period = "once"): any => ({
@@ -48,8 +48,10 @@ function make(campaign: any, pages: any[][] = [[{ id: "m1" }, { id: "m2" }]], ex
     },
   };
   const queue: any = { add: jest.fn().mockResolvedValue(undefined) };
+  const dlq: any = { add: jest.fn().mockResolvedValue(undefined) };
   const counter: any = { inc: jest.fn() };
-  return { processor: new IssuanceProcessor(prisma, tenant, loyalty, queue, counter, counter), prisma, queue };
+  const histogram: any = { startTimer: jest.fn().mockReturnValue(jest.fn()) };
+  return { processor: new IssuanceProcessor(prisma, tenant, loyalty, queue, dlq, counter, counter, histogram), prisma, queue };
 }
 
 describe("IssuanceProcessor — planner (ISSUE_CAMPAIGN)", () => {
@@ -148,12 +150,23 @@ describe("IssuanceProcessor — batch worker (ISSUE_BATCH)", () => {
 });
 
 describe("IssuanceProcessor — DLQ", () => {
-  it("dead-letters (counts) a job only once retries are exhausted", () => {
+  it("dead-letters (counts) a job and enqueues to DLQ only once retries are exhausted", () => {
     const counter: any = { inc: jest.fn() };
-    const proc: any = new IssuanceProcessor({} as any, {} as any, {} as any, {} as any, counter, counter);
+    const dlqAdd = jest.fn().mockResolvedValue(undefined);
+    const dlq: any = { add: dlqAdd };
+    const histogram: any = { startTimer: jest.fn().mockReturnValue(jest.fn()) };
+    const proc: any = new IssuanceProcessor({} as any, {} as any, {} as any, {} as any, dlq, counter, counter, histogram);
+
+    // Mid-retry: not exhausted yet.
     proc.onFailed({ id: "1", name: ISSUE_BATCH, data: { campaignId: "c1" }, attemptsMade: 1, opts: { attempts: 3 } } as any, new Error("x"));
-    expect(counter.inc).not.toHaveBeenCalled(); // still retrying
+    expect(counter.inc).not.toHaveBeenCalled();
+    expect(dlqAdd).not.toHaveBeenCalled();
+
+    // Exhausted → counted + DLQ enqueue.
     proc.onFailed({ id: "1", name: ISSUE_BATCH, data: { campaignId: "c1" }, attemptsMade: 3, opts: { attempts: 3 } } as any, new Error("x"));
-    expect(counter.inc).toHaveBeenCalledTimes(1); // exhausted → dead-lettered
+    expect(counter.inc).toHaveBeenCalledTimes(1);
+    expect(dlqAdd).toHaveBeenCalledTimes(1);
+    const [, dlqData] = dlqAdd.mock.calls[0];
+    expect(dlqData._dlq?.originalQueue).toBe(ISSUANCE_QUEUE);
   });
 });

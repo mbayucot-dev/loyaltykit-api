@@ -9,6 +9,14 @@ export const ISSUE_PAGE_SIZE = 500;
 // ISSUE_BATCH jobs per worker. Bounded concurrency + small batches is what lets tenants interleave.
 export const BATCH_CONCURRENCY = 5;
 
+// Worker-level rate limiter: at most 50 batch jobs per second across this worker instance.
+// Prevents a burst of freshly-enqueued batches from saturating the DB connection pool.
+export const BATCH_RATE_LIMIT = { max: 50, duration: 1_000 } as const;
+
+// Dead-letter queue: permanently failed jobs are moved here for inspection and replay.
+// Shared with the outbox processor — any permanently failed BullMQ job ends up here.
+export const DEAD_LETTER_QUEUE = "dead-letter";
+
 export type IssueCampaignJob = { campaignId: string; tenantId: string };
 // One page of members to issue. `period` is computed once by the planner so every batch of a
 // run shares the same idempotency bucket regardless of when the worker picks it up.
