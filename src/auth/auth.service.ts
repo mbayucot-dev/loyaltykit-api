@@ -3,7 +3,7 @@ import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
 import * as bcrypt from "bcrypt";
 import { createHash, randomBytes } from "node:crypto";
-import { AuditAction } from "@/generated/prisma/client";
+import { AuditAction, Role } from "@/generated/prisma/client";
 import { PrismaService } from "@/prisma/prisma.service";
 import { AuditService } from "@/audit/audit.service";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/common/errors/domain.error";
@@ -79,8 +79,10 @@ export class AuthService {
     });
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
+    // The signup user owns the new tenant — make them its ADMIN, otherwise the tenant has no
+    // one who can manage members/rewards/campaigns (the MEMBER default is read-only).
     const user = await this.prisma.user.create({
-      data: { email: dto.email, passwordHash, name: dto.name, tenantId: tenant.id },
+      data: { email: dto.email, passwordHash, name: dto.name, tenantId: tenant.id, role: Role.ADMIN },
     });
 
     return this.issueSession(user);
