@@ -6,7 +6,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { AuditAction, Role } from "@/generated/prisma/client";
 import { PrismaService } from "@/prisma/prisma.service";
 import { AuditService } from "@/audit/audit.service";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/common/errors/domain.error";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "@/common/errors/domain.error";
 import { refCode, REF_PREFIX } from "@/common/ref-code";
 import type { AuthUser } from "./current-user.decorator";
 import type { LoginDto } from "./dto/login.dto";
@@ -82,7 +87,13 @@ export class AuthService {
     // The signup user owns the new tenant — make them its ADMIN, otherwise the tenant has no
     // one who can manage members/rewards/campaigns (the MEMBER default is read-only).
     const user = await this.prisma.user.create({
-      data: { email: dto.email, passwordHash, name: dto.name, tenantId: tenant.id, role: Role.ADMIN },
+      data: {
+        email: dto.email,
+        passwordHash,
+        name: dto.name,
+        tenantId: tenant.id,
+        role: Role.ADMIN,
+      },
     });
 
     return this.issueSession(user);
@@ -140,8 +151,10 @@ export class AuthService {
   // --- Revoke a refresh token (logout) ---
   async logout(rawToken: string) {
     const tokenHash = this.hashToken(rawToken);
-    await this.prisma.refreshToken
-      .updateMany({ where: { tokenHash, revokedAt: null }, data: { revokedAt: new Date() } });
+    await this.prisma.refreshToken.updateMany({
+      where: { tokenHash, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     return { success: true };
   }
 
@@ -153,7 +166,11 @@ export class AuthService {
   private async createRefreshToken(userId: string): Promise<string> {
     const raw = randomBytes(32).toString("hex");
     await this.prisma.refreshToken.create({
-      data: { userId, tokenHash: this.hashToken(raw), expiresAt: new Date(Date.now() + REFRESH_TTL_MS) },
+      data: {
+        userId,
+        tokenHash: this.hashToken(raw),
+        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      },
     });
     return raw;
   }

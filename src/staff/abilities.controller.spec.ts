@@ -7,7 +7,9 @@ describe("AbilitiesController", () => {
     const controller = new AbilitiesController(prisma, new CaslAbilityFactory());
     const res = await controller.mine({ id: "u1", tenantId: "t1", role: "ADMIN" } as any);
     expect(res.role).toBe("ADMIN");
-    expect(prisma.permissionGrant.findMany).toHaveBeenCalledWith({ where: { userId: "u1", tenantId: "t1" } });
+    expect(prisma.permissionGrant.findMany).toHaveBeenCalledWith({
+      where: { userId: "u1", tenantId: "t1" },
+    });
     expect(Array.isArray(res.rules)).toBe(true);
     expect(res.rules.length).toBeGreaterThan(0);
   });

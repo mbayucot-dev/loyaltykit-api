@@ -3,7 +3,9 @@ import { TenantService } from "./tenant.service";
 function makeCls() {
   const store: Record<string, unknown> = {};
   return {
-    set: (k: string, v: unknown) => { store[k] = v; },
+    set: (k: string, v: unknown) => {
+      store[k] = v;
+    },
     get: (k: string) => store[k],
     run: (fn: () => unknown) => fn(),
     _store: store,
@@ -36,7 +38,9 @@ describe("TenantService", () => {
     svc.set({ tenantId: "t1", userId: "u1", role: "ADMIN" });
 
     const executeRaw = jest.fn().mockResolvedValue(undefined);
-    const prisma = { $transaction: (cb: (tx: any) => any) => cb({ $executeRaw: executeRaw }) } as any;
+    const prisma = {
+      $transaction: (cb: (tx: any) => any) => cb({ $executeRaw: executeRaw }),
+    } as any;
 
     const result = await svc.withTenantTx(prisma, async () => "done");
     expect(result).toBe("done");

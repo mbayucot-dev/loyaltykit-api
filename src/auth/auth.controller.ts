@@ -67,10 +67,7 @@ export class AuthController {
   @Post("switch-tenant")
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
-  switchTenant(
-    @CurrentUser() user: AuthUser,
-    @Body() dto: SwitchTenantDto,
-  ) {
+  switchTenant(@CurrentUser() user: AuthUser, @Body() dto: SwitchTenantDto) {
     return this.auth.switchTenant(user, dto.tenantId);
   }
 
@@ -78,10 +75,7 @@ export class AuthController {
   @HttpCode(200)
   @Roles(Role.ADMIN)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  impersonate(
-    @CurrentUser() user: AuthUser,
-    @Body() dto: ImpersonateDto,
-  ) {
+  impersonate(@CurrentUser() user: AuthUser, @Body() dto: ImpersonateDto) {
     return this.auth.impersonate(user, dto.userId, dto.reason);
   }
 

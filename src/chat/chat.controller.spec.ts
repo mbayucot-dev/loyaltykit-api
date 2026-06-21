@@ -1,6 +1,12 @@
 import { ChatController } from "./chat.controller";
 
-const user: any = { id: "u1", email: "a@x.com", tenantId: "t1", role: "ADMIN", isPlatformAdmin: false };
+const user: any = {
+  id: "u1",
+  email: "a@x.com",
+  tenantId: "t1",
+  role: "ADMIN",
+  isPlatformAdmin: false,
+};
 
 function make() {
   const chat: any = {

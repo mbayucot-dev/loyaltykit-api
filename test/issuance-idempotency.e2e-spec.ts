@@ -44,20 +44,61 @@ describe("Issuance idempotency / concurrency-safety (e2e integration)", () => {
       const slug = `idem-${Date.now()}`;
       const reg = await http
         .post("/api/v1/auth/register")
-        .send({ email: `${slug}@example.com`, password: "password123", name: "Idem", tenantSlug: slug })
+        .send({
+          email: `${slug}@example.com`,
+          password: "password123",
+          name: "Idem",
+          tenantSlug: slug,
+        })
         .expect(201);
       const { accessToken } = reg.body;
       const authHdr = { Authorization: `Bearer ${accessToken}` };
 
-      const m1 = (await http.post("/api/v1/members").set(authHdr).send({ email: "idem-m1@test.com", birthDate: "1990-01-01" }).expect(201)).body;
-      const m2 = (await http.post("/api/v1/members").set(authHdr).send({ email: "idem-m2@test.com", birthDate: "1990-01-01" }).expect(201)).body;
-      const reward = (await http.post("/api/v1/rewards").set(authHdr).send({
-        name: "Idem Reward", type: "POINTS", pointsValue: 50, validFrom: "2026-01-01", validTo: "2029-12-31",
-      }).expect(201)).body;
-      const camp = (await http.post("/api/v1/campaigns").set(authHdr).send({
-        name: "Idem Campaign", frequency: "ONCE", startsAt: "2026-01-01", endsAt: "2029-12-31", rewardIds: [reward.id],
-      }).expect(201)).body;
-      await http.patch(`/api/v1/campaigns/${camp.id}/status`).set(authHdr).send({ status: "ACTIVE", version: camp.version }).expect(200);
+      const m1 = (
+        await http
+          .post("/api/v1/members")
+          .set(authHdr)
+          .send({ email: "idem-m1@test.com", birthDate: "1990-01-01" })
+          .expect(201)
+      ).body;
+      const m2 = (
+        await http
+          .post("/api/v1/members")
+          .set(authHdr)
+          .send({ email: "idem-m2@test.com", birthDate: "1990-01-01" })
+          .expect(201)
+      ).body;
+      const reward = (
+        await http
+          .post("/api/v1/rewards")
+          .set(authHdr)
+          .send({
+            name: "Idem Reward",
+            type: "POINTS",
+            pointsValue: 50,
+            validFrom: "2026-01-01",
+            validTo: "2029-12-31",
+          })
+          .expect(201)
+      ).body;
+      const camp = (
+        await http
+          .post("/api/v1/campaigns")
+          .set(authHdr)
+          .send({
+            name: "Idem Campaign",
+            frequency: "ONCE",
+            startsAt: "2026-01-01",
+            endsAt: "2029-12-31",
+            rewardIds: [reward.id],
+          })
+          .expect(201)
+      ).body;
+      await http
+        .patch(`/api/v1/campaigns/${camp.id}/status`)
+        .set(authHdr)
+        .send({ status: "ACTIVE", version: camp.version })
+        .expect(200);
 
       // First run — both members should receive the reward.
       await http.post(`/api/v1/campaigns/${camp.id}/run`).set(authHdr).expect(202);
@@ -103,21 +144,62 @@ describe("Issuance idempotency / concurrency-safety (e2e integration)", () => {
       const slug = `race-${Date.now()}`;
       const reg = await http
         .post("/api/v1/auth/register")
-        .send({ email: `${slug}@example.com`, password: "password123", name: "Race", tenantSlug: slug })
+        .send({
+          email: `${slug}@example.com`,
+          password: "password123",
+          name: "Race",
+          tenantSlug: slug,
+        })
         .expect(201);
       const { accessToken, user } = reg.body;
       const tenantId = user.tenantId as string;
       const authHdr = { Authorization: `Bearer ${accessToken}` };
 
-      const m1 = (await http.post("/api/v1/members").set(authHdr).send({ email: "race-m1@test.com", birthDate: "1990-01-01" }).expect(201)).body;
-      const m2 = (await http.post("/api/v1/members").set(authHdr).send({ email: "race-m2@test.com", birthDate: "1990-01-01" }).expect(201)).body;
-      const reward = (await http.post("/api/v1/rewards").set(authHdr).send({
-        name: "Race Reward", type: "POINTS", pointsValue: 100, validFrom: "2026-01-01", validTo: "2029-12-31",
-      }).expect(201)).body;
-      const camp = (await http.post("/api/v1/campaigns").set(authHdr).send({
-        name: "Race Campaign", frequency: "ONCE", startsAt: "2026-01-01", endsAt: "2029-12-31", rewardIds: [reward.id],
-      }).expect(201)).body;
-      await http.patch(`/api/v1/campaigns/${camp.id}/status`).set(authHdr).send({ status: "ACTIVE", version: camp.version }).expect(200);
+      const m1 = (
+        await http
+          .post("/api/v1/members")
+          .set(authHdr)
+          .send({ email: "race-m1@test.com", birthDate: "1990-01-01" })
+          .expect(201)
+      ).body;
+      const m2 = (
+        await http
+          .post("/api/v1/members")
+          .set(authHdr)
+          .send({ email: "race-m2@test.com", birthDate: "1990-01-01" })
+          .expect(201)
+      ).body;
+      const reward = (
+        await http
+          .post("/api/v1/rewards")
+          .set(authHdr)
+          .send({
+            name: "Race Reward",
+            type: "POINTS",
+            pointsValue: 100,
+            validFrom: "2026-01-01",
+            validTo: "2029-12-31",
+          })
+          .expect(201)
+      ).body;
+      const camp = (
+        await http
+          .post("/api/v1/campaigns")
+          .set(authHdr)
+          .send({
+            name: "Race Campaign",
+            frequency: "ONCE",
+            startsAt: "2026-01-01",
+            endsAt: "2029-12-31",
+            rewardIds: [reward.id],
+          })
+          .expect(201)
+      ).body;
+      await http
+        .patch(`/api/v1/campaigns/${camp.id}/status`)
+        .set(authHdr)
+        .send({ status: "ACTIVE", version: camp.version })
+        .expect(200);
 
       // Simulate "worker 1 won the race": directly insert m1's transaction row AND update their
       // balance — exactly what a winning concurrent worker would have committed.
@@ -175,19 +257,50 @@ describe("Issuance idempotency / concurrency-safety (e2e integration)", () => {
       const slug = `cmar-${Date.now()}`;
       const reg = await http
         .post("/api/v1/auth/register")
-        .send({ email: `${slug}@example.com`, password: "password123", name: "CMAR", tenantSlug: slug })
+        .send({
+          email: `${slug}@example.com`,
+          password: "password123",
+          name: "CMAR",
+          tenantSlug: slug,
+        })
         .expect(201);
       const { accessToken, user } = reg.body;
       const tenantId = user.tenantId as string;
       const authHdr = { Authorization: `Bearer ${accessToken}` };
 
-      const member = (await http.post("/api/v1/members").set(authHdr).send({ email: "cmar-m1@test.com", birthDate: "1990-01-01" }).expect(201)).body;
-      const reward = (await http.post("/api/v1/rewards").set(authHdr).send({
-        name: "CMAR Reward", type: "POINTS", pointsValue: 10, validFrom: "2026-01-01", validTo: "2029-12-31",
-      }).expect(201)).body;
-      const camp = (await http.post("/api/v1/campaigns").set(authHdr).send({
-        name: "CMAR Campaign", frequency: "ONCE", startsAt: "2026-01-01", endsAt: "2029-12-31", rewardIds: [reward.id],
-      }).expect(201)).body;
+      const member = (
+        await http
+          .post("/api/v1/members")
+          .set(authHdr)
+          .send({ email: "cmar-m1@test.com", birthDate: "1990-01-01" })
+          .expect(201)
+      ).body;
+      const reward = (
+        await http
+          .post("/api/v1/rewards")
+          .set(authHdr)
+          .send({
+            name: "CMAR Reward",
+            type: "POINTS",
+            pointsValue: 10,
+            validFrom: "2026-01-01",
+            validTo: "2029-12-31",
+          })
+          .expect(201)
+      ).body;
+      const camp = (
+        await http
+          .post("/api/v1/campaigns")
+          .set(authHdr)
+          .send({
+            name: "CMAR Campaign",
+            frequency: "ONCE",
+            startsAt: "2026-01-01",
+            endsAt: "2029-12-31",
+            rewardIds: [reward.id],
+          })
+          .expect(201)
+      ).body;
 
       const existingKey = `${camp.id}:${member.id}:${reward.id}:once`;
       const newKey = `${camp.id}:${member.id}:${reward.id}:extra`;

@@ -15,7 +15,9 @@ describe("PlatformAdminGuard", () => {
   });
 
   it("throws ForbiddenException for regular users", () => {
-    expect(() => guard.canActivate(makeCtx({ isPlatformAdmin: false }))).toThrow(ForbiddenException);
+    expect(() => guard.canActivate(makeCtx({ isPlatformAdmin: false }))).toThrow(
+      ForbiddenException,
+    );
   });
 
   it("throws ForbiddenException when no user is present", () => {

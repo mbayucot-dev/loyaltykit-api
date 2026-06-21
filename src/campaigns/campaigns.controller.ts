@@ -1,5 +1,14 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "@/common/guards/jwt-auth.guard";
@@ -68,20 +77,14 @@ export class CampaignsController {
   @Patch(":id")
   @CheckPolicies((a) => a.can("update", "Campaign"))
   @ApiOperation({ summary: "Update a campaign (optimistic-locked)" })
-  update(
-    @Param("id") id: string,
-    @Body() dto: UpdateCampaignDto,
-  ) {
+  update(@Param("id") id: string, @Body() dto: UpdateCampaignDto) {
     return this.campaigns.update(id, dto);
   }
 
   @Patch(":id/status")
   @CheckPolicies((a) => a.can("update", "Campaign"))
   @ApiOperation({ summary: "Transition campaign status (state-machine enforced)" })
-  updateStatus(
-    @Param("id") id: string,
-    @Body() dto: UpdateCampaignStatusDto,
-  ) {
+  updateStatus(@Param("id") id: string, @Body() dto: UpdateCampaignStatusDto) {
     return this.campaigns.updateStatus(id, dto.status, dto.version);
   }
 

@@ -15,10 +15,18 @@ export const createCampaignSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.endsAt <= v.startsAt) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endsAt"], message: "endsAt must be after startsAt" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endsAt"],
+        message: "endsAt must be after startsAt",
+      });
     }
     if (v.minAge != null && v.maxAge != null && v.maxAge < v.minAge) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["maxAge"], message: "maxAge must be >= minAge" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["maxAge"],
+        message: "maxAge must be >= minAge",
+      });
     }
   });
 

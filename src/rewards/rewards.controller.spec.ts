@@ -48,12 +48,23 @@ describe("RewardsController", () => {
 
   // DTO validation — the superRefine rules that turn into 400s.
   it("rejects a POINTS reward without pointsValue", () => {
-    const r = createRewardSchema.safeParse({ name: "x", type: "POINTS", validFrom: "2026-01-01", validTo: "2026-12-31" });
+    const r = createRewardSchema.safeParse({
+      name: "x",
+      type: "POINTS",
+      validFrom: "2026-01-01",
+      validTo: "2026-12-31",
+    });
     expect(r.success).toBe(false);
   });
 
   it("rejects a reward whose validTo is not after validFrom", () => {
-    const r = createRewardSchema.safeParse({ name: "x", type: "POINTS", pointsValue: 5, validFrom: "2026-12-31", validTo: "2026-01-01" });
+    const r = createRewardSchema.safeParse({
+      name: "x",
+      type: "POINTS",
+      pointsValue: 5,
+      validFrom: "2026-12-31",
+      validTo: "2026-01-01",
+    });
     expect(r.success).toBe(false);
   });
 

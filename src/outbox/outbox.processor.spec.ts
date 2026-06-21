@@ -52,13 +52,25 @@ describe("OutboxProcessor", () => {
     const proc = new OutboxProcessor({} as any, {} as any, localDlq);
     // Not yet exhausted — still has attempts left.
     proc.onFailed(
-      { id: "j1", name: "REWARD_ISSUED", data: job.data, attemptsMade: 2, opts: { attempts: 5 } } as any,
+      {
+        id: "j1",
+        name: "REWARD_ISSUED",
+        data: job.data,
+        attemptsMade: 2,
+        opts: { attempts: 5 },
+      } as any,
       new Error("timeout"),
     );
     expect(dlqAdd).not.toHaveBeenCalled();
     // Exhausted — moves to DLQ.
     proc.onFailed(
-      { id: "j1", name: "REWARD_ISSUED", data: job.data, attemptsMade: 5, opts: { attempts: 5 } } as any,
+      {
+        id: "j1",
+        name: "REWARD_ISSUED",
+        data: job.data,
+        attemptsMade: 5,
+        opts: { attempts: 5 },
+      } as any,
       new Error("timeout"),
     );
     expect(dlqAdd).toHaveBeenCalledTimes(1);

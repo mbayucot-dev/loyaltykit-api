@@ -1,7 +1,12 @@
 import { ConflictException, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { AuthService } from "./auth.service";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/common/errors/domain.error";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "@/common/errors/domain.error";
 
 // bcrypt is a native addon — mock the module rather than spying on its frozen exports.
 jest.mock("bcrypt");
@@ -54,20 +59,26 @@ describe("AuthService", () => {
       const { service, prisma } = makeService();
       prisma.user.findUnique.mockResolvedValue({ ...dbUser, tenant: { deletedAt: new Date() } });
       mockBcrypt.compare.mockResolvedValue(true as never);
-      await expect(service.login({ email: dbUser.email, password: "pw" } as any)).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(
+        service.login({ email: dbUser.email, password: "pw" } as any),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
     it("rejects unknown email", async () => {
       const { service, prisma } = makeService();
       prisma.user.findUnique.mockResolvedValue(null);
-      await expect(service.login({ email: "x", password: "y" } as any)).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(service.login({ email: "x", password: "y" } as any)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
     });
 
     it("rejects bad password", async () => {
       const { service, prisma } = makeService();
       prisma.user.findUnique.mockResolvedValue(dbUser);
       mockBcrypt.compare.mockResolvedValue(false as never);
-      await expect(service.login({ email: dbUser.email, password: "bad" } as any)).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(
+        service.login({ email: dbUser.email, password: "bad" } as any),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
 
@@ -80,7 +91,12 @@ describe("AuthService", () => {
       mockBcrypt.hash.mockResolvedValue("hashed" as never);
       prisma.user.create.mockResolvedValue(dbUser);
 
-      const res = await service.register({ email: "a@b.com", password: "pw", name: "A", tenantSlug: "acme" } as any);
+      const res = await service.register({
+        email: "a@b.com",
+        password: "pw",
+        name: "A",
+        tenantSlug: "acme",
+      } as any);
       expect(res.accessToken).toBe("signed.jwt");
       expect(prisma.tenant.create).toHaveBeenCalled();
     });
@@ -88,14 +104,18 @@ describe("AuthService", () => {
     it("rejects a duplicate email", async () => {
       const { service, prisma } = makeService();
       prisma.user.findUnique.mockResolvedValue(dbUser);
-      await expect(service.register({ email: dbUser.email } as any)).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.register({ email: dbUser.email } as any)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
     });
 
     it("rejects an existing tenant slug (no joining via public signup)", async () => {
       const { service, prisma } = makeService();
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.tenant.findUnique.mockResolvedValue({ id: "t1", slug: "acme" });
-      await expect(service.register({ email: "new@b.com", tenantSlug: "acme" } as any)).rejects.toBeInstanceOf(ConflictError);
+      await expect(
+        service.register({ email: "new@b.com", tenantSlug: "acme" } as any),
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(prisma.tenant.create).not.toHaveBeenCalled();
     });
   });
@@ -104,7 +124,10 @@ describe("AuthService", () => {
     it("rotates a valid refresh token", async () => {
       const { service, prisma } = makeService();
       prisma.refreshToken.findUnique.mockResolvedValue({
-        tokenHash: "h", userId: "u1", revokedAt: null, expiresAt: new Date(Date.now() + 10_000),
+        tokenHash: "h",
+        userId: "u1",
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 10_000),
       });
       prisma.user.findUnique.mockResolvedValue({ ...dbUser, tenant: { deletedAt: null } });
       prisma.refreshToken.create.mockResolvedValue({ id: "rt2" });
@@ -123,14 +146,29 @@ describe("AuthService", () => {
 
     it("rejects a token revoked beyond the grace window", async () => {
       const { service, prisma } = makeService();
-      prisma.refreshToken.findUnique.mockResolvedValue({ tokenHash: "h", userId: "u1", revokedAt: new Date(Date.now() - 60_000), expiresAt: new Date(Date.now() + 1000) });
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        tokenHash: "h",
+        userId: "u1",
+        revokedAt: new Date(Date.now() - 60_000),
+        expiresAt: new Date(Date.now() + 1000),
+      });
       await expect(service.refresh("x")).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
     it("tolerates a concurrent-refresh race within the grace window (re-issues from the active head)", async () => {
       const { service, prisma } = makeService();
-      prisma.refreshToken.findUnique.mockResolvedValue({ tokenHash: "old", userId: "u1", revokedAt: new Date(Date.now() - 2_000), expiresAt: new Date(Date.now() + 1000) });
-      prisma.refreshToken.findFirst.mockResolvedValue({ tokenHash: "head", userId: "u1", revokedAt: null, expiresAt: new Date(Date.now() + 10_000) });
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        tokenHash: "old",
+        userId: "u1",
+        revokedAt: new Date(Date.now() - 2_000),
+        expiresAt: new Date(Date.now() + 1000),
+      });
+      prisma.refreshToken.findFirst.mockResolvedValue({
+        tokenHash: "head",
+        userId: "u1",
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 10_000),
+      });
       prisma.user.findUnique.mockResolvedValue({ ...dbUser, tenant: { deletedAt: null } });
       prisma.refreshToken.create.mockResolvedValue({ id: "rt3" });
 
@@ -141,7 +179,12 @@ describe("AuthService", () => {
 
     it("rejects an expired token", async () => {
       const { service, prisma } = makeService();
-      prisma.refreshToken.findUnique.mockResolvedValue({ tokenHash: "h", userId: "u1", revokedAt: null, expiresAt: new Date(Date.now() - 1000) });
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        tokenHash: "h",
+        userId: "u1",
+        revokedAt: null,
+        expiresAt: new Date(Date.now() - 1000),
+      });
       await expect(service.refresh("x")).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
@@ -174,13 +217,17 @@ describe("AuthService", () => {
   describe("switchTenant", () => {
     it("rejects non-platform-admins", async () => {
       const { service } = makeService();
-      await expect(service.switchTenant({ isPlatformAdmin: false } as any, "t2")).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        service.switchTenant({ isPlatformAdmin: false } as any, "t2"),
+      ).rejects.toBeInstanceOf(ForbiddenError);
     });
 
     it("404s an unknown tenant", async () => {
       const { service, prisma } = makeService();
       prisma.tenant.findUnique.mockResolvedValue(null);
-      await expect(service.switchTenant({ isPlatformAdmin: true, id: "u1" } as any, "t2")).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        service.switchTenant({ isPlatformAdmin: true, id: "u1" } as any, "t2"),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("switches and returns an ADMIN identity in the new tenant", async () => {
@@ -196,7 +243,9 @@ describe("AuthService", () => {
   describe("listUsers", () => {
     it("rejects non-admins", async () => {
       const { service } = makeService();
-      await expect(service.listUsers({ role: "MEMBER" } as any)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(service.listUsers({ role: "MEMBER" } as any)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
     });
     it("lists tenant users for admins", async () => {
       const { service, prisma } = makeService();
@@ -208,30 +257,53 @@ describe("AuthService", () => {
 
   describe("impersonate", () => {
     // Only a platform admin may impersonate now.
-    const platformAdmin = { role: "ADMIN", id: "u1", email: "admin@acme.com", tenantId: "t1", isPlatformAdmin: true } as any;
+    const platformAdmin = {
+      role: "ADMIN",
+      id: "u1",
+      email: "admin@acme.com",
+      tenantId: "t1",
+      isPlatformAdmin: true,
+    } as any;
 
     it("rejects a tenant ADMIN who is not a platform admin", async () => {
       const { service } = makeService();
       await expect(
-        service.impersonate({ role: "ADMIN", isPlatformAdmin: false, id: "u1", tenantId: "t1" } as any, "u2", "support"),
+        service.impersonate(
+          { role: "ADMIN", isPlatformAdmin: false, id: "u1", tenantId: "t1" } as any,
+          "u2",
+          "support",
+        ),
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
     it("rejects nested impersonation", async () => {
       const { service } = makeService();
-      await expect(service.impersonate({ ...platformAdmin, act: { sub: "x", email: "y" } }, "u2", "support")).rejects.toBeInstanceOf(ConflictError);
+      await expect(
+        service.impersonate({ ...platformAdmin, act: { sub: "x", email: "y" } }, "u2", "support"),
+      ).rejects.toBeInstanceOf(ConflictError);
     });
     it("rejects self-impersonation", async () => {
       const { service } = makeService();
-      await expect(service.impersonate(platformAdmin, "u1", "support")).rejects.toBeInstanceOf(ValidationError);
+      await expect(service.impersonate(platformAdmin, "u1", "support")).rejects.toBeInstanceOf(
+        ValidationError,
+      );
     });
     it("404s a target outside the tenant", async () => {
       const { service, prisma } = makeService();
       prisma.user.findFirst.mockResolvedValue(null);
-      await expect(service.impersonate(platformAdmin, "u2", "support")).rejects.toBeInstanceOf(NotFoundError);
+      await expect(service.impersonate(platformAdmin, "u2", "support")).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
     });
     it("returns the impersonated identity, writes an audit row, and uses a short-lived token", async () => {
       const { service, prisma, jwt, audit, config } = makeService();
-      prisma.user.findFirst.mockResolvedValue({ id: "u2", email: "m@acme.com", name: "M", role: "MEMBER", tenantId: "t1", isPlatformAdmin: false });
+      prisma.user.findFirst.mockResolvedValue({
+        id: "u2",
+        email: "m@acme.com",
+        name: "M",
+        role: "MEMBER",
+        tenantId: "t1",
+        isPlatformAdmin: false,
+      });
       const res = await service.impersonate(platformAdmin, "u2", "debugging a ticket");
 
       expect(res.user.impersonating).toBe(true);
@@ -242,12 +314,21 @@ describe("AuthService", () => {
           entity: "User",
           entityId: "u2",
           tenantId: "t1",
-          changes: { impersonation: { actorId: "u1", actorEmail: "admin@acme.com", reason: "debugging a ticket" } },
+          changes: {
+            impersonation: {
+              actorId: "u1",
+              actorEmail: "admin@acme.com",
+              reason: "debugging a ticket",
+            },
+          },
         }),
       );
       // Shorter TTL than a normal login.
       expect(config.get).toHaveBeenCalledWith("IMPERSONATION_TTL", "10m");
-      expect(jwt.sign).toHaveBeenLastCalledWith(expect.objectContaining({ act: { sub: "u1", email: "admin@acme.com" } }), { expiresIn: "10m" });
+      expect(jwt.sign).toHaveBeenLastCalledWith(
+        expect.objectContaining({ act: { sub: "u1", email: "admin@acme.com" } }),
+        { expiresIn: "10m" },
+      );
     });
   });
 
@@ -259,13 +340,17 @@ describe("AuthService", () => {
     it("reverts to the original actor", async () => {
       const { service, prisma } = makeService();
       prisma.user.findUnique.mockResolvedValue(dbUser);
-      const res = await service.stopImpersonation({ act: { sub: "u1", email: "admin@acme.com" } } as any);
+      const res = await service.stopImpersonation({
+        act: { sub: "u1", email: "admin@acme.com" },
+      } as any);
       expect(res.user.email).toBe("admin@acme.com");
     });
     it("404s when the original actor is gone", async () => {
       const { service, prisma } = makeService();
       prisma.user.findUnique.mockResolvedValue(null);
-      await expect(service.stopImpersonation({ act: { sub: "u1", email: "x" } } as any)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        service.stopImpersonation({ act: { sub: "u1", email: "x" } } as any),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

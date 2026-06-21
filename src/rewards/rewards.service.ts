@@ -46,7 +46,12 @@ export class RewardsService {
         ],
       }),
     };
-    const data = await this.prisma.reward.findMany({ where, orderBy, skip: (page - 1) * limit, take: limit });
+    const data = await this.prisma.reward.findMany({
+      where,
+      orderBy,
+      skip: (page - 1) * limit,
+      take: limit,
+    });
     const total = await this.prisma.reward.count({ where });
     const result = { data, total, page, limit };
     await this.cache.set(key, result, 30);
@@ -55,9 +60,16 @@ export class RewardsService {
 
   async create(dto: CreateRewardDto) {
     const { tenantId } = this.tenant.require();
-    const reward = await this.prisma.reward.create({ data: { ...dto, tenantId, refCode: refCode(REF_PREFIX.reward) } });
+    const reward = await this.prisma.reward.create({
+      data: { ...dto, tenantId, refCode: refCode(REF_PREFIX.reward) },
+    });
     await this.cache.invalidate(`rewards:${tenantId}`);
-    await this.audit.record({ entity: "Reward", entityId: reward.id, action: AuditAction.CREATE, changes: dto });
+    await this.audit.record({
+      entity: "Reward",
+      entityId: reward.id,
+      action: AuditAction.CREATE,
+      changes: dto,
+    });
     return reward;
   }
 
@@ -74,7 +86,12 @@ export class RewardsService {
       throw new ConflictError("Reward was modified by another request — refresh and try again");
     }
     await this.cache.invalidate(`rewards:${tenantId}`);
-    await this.audit.record({ entity: "Reward", entityId: id, action: AuditAction.UPDATE, changes: fields });
+    await this.audit.record({
+      entity: "Reward",
+      entityId: id,
+      action: AuditAction.UPDATE,
+      changes: fields,
+    });
     return this.prisma.reward.findUnique({ where: { id } });
   }
 

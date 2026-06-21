@@ -15,18 +15,29 @@ describe("validateEnv", () => {
   });
 
   it("throws on an invalid config (short JWT_SECRET)", () => {
-    expect(() => validateEnv({ ...base, JWT_SECRET: "short" })).toThrow(/Invalid environment configuration/);
+    expect(() => validateEnv({ ...base, JWT_SECRET: "short" })).toThrow(
+      /Invalid environment configuration/,
+    );
   });
 
   it("allows placeholder secret + localhost frontend outside production", () => {
     expect(() =>
-      validateEnv({ ...base, NODE_ENV: "development", JWT_SECRET: "change-me-min-32-chars-in-production", FRONTEND_URL: "http://localhost:4000" }),
+      validateEnv({
+        ...base,
+        NODE_ENV: "development",
+        JWT_SECRET: "change-me-min-32-chars-in-production",
+        FRONTEND_URL: "http://localhost:4000",
+      }),
     ).not.toThrow();
   });
 
   it("rejects the placeholder JWT_SECRET in production", () => {
     expect(() =>
-      validateEnv({ ...base, NODE_ENV: "production", JWT_SECRET: "change-me-min-32-chars-in-production" }),
+      validateEnv({
+        ...base,
+        NODE_ENV: "production",
+        JWT_SECRET: "change-me-min-32-chars-in-production",
+      }),
     ).toThrow(/JWT_SECRET/);
   });
 
@@ -39,6 +50,8 @@ describe("validateEnv", () => {
   it("accepts a hardened production config", () => {
     // A hardened prod config sets a real secret, a non-localhost frontend, and a metrics token
     // (all three production guards must be satisfied).
-    expect(() => validateEnv({ ...base, NODE_ENV: "production", METRICS_TOKEN: "prod-metrics-token" })).not.toThrow();
+    expect(() =>
+      validateEnv({ ...base, NODE_ENV: "production", METRICS_TOKEN: "prod-metrics-token" }),
+    ).not.toThrow();
   });
 });

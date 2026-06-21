@@ -52,7 +52,12 @@ describe("Worker / BullMQ / Redis integration (e2e)", () => {
     const ts = Date.now();
     const reg = await http
       .post("/api/v1/auth/register")
-      .send({ email: `wkr-${ts}@example.com`, password: "password123", name: "Worker", tenantSlug: `wkr-${ts}` })
+      .send({
+        email: `wkr-${ts}@example.com`,
+        password: "password123",
+        name: "Worker",
+        tenantSlug: `wkr-${ts}`,
+      })
       .expect(201);
     tenantId = reg.body.user.tenantId;
     accessToken = reg.body.accessToken;
@@ -76,12 +81,16 @@ describe("Worker / BullMQ / Redis integration (e2e)", () => {
       );
 
       // The relay polls every 5 s and enqueues the event. Wait up to 12 s for processedAt.
-      await pollUntil(async () => {
-        const ev = await tenantService.runAsTenant(tenantId, () =>
-          prisma.outboxEvent.findUnique({ where: { id: outboxId } }),
-        );
-        return ev?.processedAt ? true : null;
-      }, 24, 500);
+      await pollUntil(
+        async () => {
+          const ev = await tenantService.runAsTenant(tenantId, () =>
+            prisma.outboxEvent.findUnique({ where: { id: outboxId } }),
+          );
+          return ev?.processedAt ? true : null;
+        },
+        24,
+        500,
+      );
 
       const processed = await tenantService.runAsTenant(tenantId, () =>
         prisma.outboxEvent.findUnique({ where: { id: outboxId } }),
@@ -108,12 +117,16 @@ describe("Worker / BullMQ / Redis integration (e2e)", () => {
       );
 
       // The relay will see this as an expired lease and re-claim + process it.
-      await pollUntil(async () => {
-        const ev = await tenantService.runAsTenant(tenantId, () =>
-          prisma.outboxEvent.findUnique({ where: { id: outboxId } }),
-        );
-        return ev?.processedAt ? true : null;
-      }, 24, 500);
+      await pollUntil(
+        async () => {
+          const ev = await tenantService.runAsTenant(tenantId, () =>
+            prisma.outboxEvent.findUnique({ where: { id: outboxId } }),
+          );
+          return ev?.processedAt ? true : null;
+        },
+        24,
+        500,
+      );
 
       const processed = await tenantService.runAsTenant(tenantId, () =>
         prisma.outboxEvent.findUnique({ where: { id: outboxId } }),
@@ -132,7 +145,11 @@ describe("Worker / BullMQ / Redis integration (e2e)", () => {
       const dlqPayload = {
         campaignId: "test-campaign",
         tenantId,
-        _dlq: { originalQueue: ISSUANCE_QUEUE, originalJobId: "test-job-id", error: "test failure" },
+        _dlq: {
+          originalQueue: ISSUANCE_QUEUE,
+          originalJobId: "test-job-id",
+          error: "test failure",
+        },
       };
 
       const job = await dlqQueue.add("issue-batch", dlqPayload, {
@@ -153,10 +170,14 @@ describe("Worker / BullMQ / Redis integration (e2e)", () => {
 
     it("counts dead-letter jobs in getJobCounts", async () => {
       const before = await dlqQueue.getJobCounts("waiting");
-      const job = await dlqQueue.add("test-dlq-count", { test: true }, {
-        removeOnComplete: false,
-        removeOnFail: false,
-      });
+      const job = await dlqQueue.add(
+        "test-dlq-count",
+        { test: true },
+        {
+          removeOnComplete: false,
+          removeOnFail: false,
+        },
+      );
 
       const after = await dlqQueue.getJobCounts("waiting");
       // The DLQ job count increased.
@@ -182,8 +203,16 @@ describe("Worker / BullMQ / Redis integration (e2e)", () => {
         const dedupId = `dedup-test-${Date.now()}`;
         const payload = { campaignId: "c1", tenantId, period: "once", memberIds: ["m1"] };
 
-        await dedupQueue.add("issue-batch", payload, { jobId: dedupId, removeOnComplete: false, removeOnFail: false });
-        await dedupQueue.add("issue-batch", payload, { jobId: dedupId, removeOnComplete: false, removeOnFail: false });
+        await dedupQueue.add("issue-batch", payload, {
+          jobId: dedupId,
+          removeOnComplete: false,
+          removeOnFail: false,
+        });
+        await dedupQueue.add("issue-batch", payload, {
+          jobId: dedupId,
+          removeOnComplete: false,
+          removeOnFail: false,
+        });
 
         const job = await dedupQueue.getJob(dedupId);
         expect(job).toBeTruthy();

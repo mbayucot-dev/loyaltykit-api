@@ -26,9 +26,11 @@ describe("list-params", () => {
   });
 
   describe("parseSort", () => {
-    it("honors a whitelisted column", () => expect(parseSort("name", "asc", ["name"], { id: "desc" })).toEqual({ name: "asc" }));
+    it("honors a whitelisted column", () =>
+      expect(parseSort("name", "asc", ["name"], { id: "desc" })).toEqual({ name: "asc" }));
     it("falls back for non-whitelisted columns (no injection)", () =>
       expect(parseSort("password; DROP", "asc", ["name"], { id: "desc" })).toEqual({ id: "desc" }));
-    it("defaults dir to desc", () => expect(parseSort("name", "weird", ["name"], { id: "desc" })).toEqual({ name: "desc" }));
+    it("defaults dir to desc", () =>
+      expect(parseSort("name", "weird", ["name"], { id: "desc" })).toEqual({ name: "desc" }));
   });
 });

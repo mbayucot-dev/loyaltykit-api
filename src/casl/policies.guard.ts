@@ -21,7 +21,10 @@ export class PoliciesGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const handlers =
-      this.reflector.getAllAndOverride<PolicyHandler[]>(CHECK_POLICIES_KEY, [ctx.getHandler(), ctx.getClass()]) ?? [];
+      this.reflector.getAllAndOverride<PolicyHandler[]>(CHECK_POLICIES_KEY, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ]) ?? [];
     if (handlers.length === 0) return true;
 
     const user = ctx.switchToHttp().getRequest().user;
@@ -34,7 +37,9 @@ export class PoliciesGuard implements CanActivate {
     if (!grants) {
       // Tenant-scope the read so grant state is bound to the active tenant, not just the
       // globally-unique userId (defence-in-depth alongside the @@unique constraint).
-      grants = await this.prisma.permissionGrant.findMany({ where: { userId: user.id, tenantId: user.tenantId } });
+      grants = await this.prisma.permissionGrant.findMany({
+        where: { userId: user.id, tenantId: user.tenantId },
+      });
       await this.cache.set(key, grants, 60);
     }
     const ability = this.abilityFactory.build(user.role, grants);

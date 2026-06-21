@@ -71,13 +71,23 @@ export class MembersService {
         where: { id: existing.id },
         data: { ...fields, deletedAt: null },
       });
-      await this.audit.record({ entity: "Member", entityId: revived.id, action: AuditAction.RESTORE, changes: dto });
+      await this.audit.record({
+        entity: "Member",
+        entityId: revived.id,
+        action: AuditAction.RESTORE,
+        changes: dto,
+      });
       return revived;
     }
     const created = await this.prisma.member.create({
       data: { tenantId, refCode: refCode(REF_PREFIX.member), email: dto.email, ...fields },
     });
-    await this.audit.record({ entity: "Member", entityId: created.id, action: AuditAction.CREATE, changes: dto });
+    await this.audit.record({
+      entity: "Member",
+      entityId: created.id,
+      action: AuditAction.CREATE,
+      changes: dto,
+    });
     return created;
   }
 
@@ -92,7 +102,12 @@ export class MembersService {
           ...(dto.birthDate && { birthMonth: monthOf(dto.birthDate) }),
         },
       });
-      await this.audit.record({ entity: "Member", entityId: id, action: AuditAction.UPDATE, changes: dto });
+      await this.audit.record({
+        entity: "Member",
+        entityId: id,
+        action: AuditAction.UPDATE,
+        changes: dto,
+      });
       return updated;
     } catch (e) {
       if (isUniqueViolation(e)) throw new ConflictError("A member with this email already exists");

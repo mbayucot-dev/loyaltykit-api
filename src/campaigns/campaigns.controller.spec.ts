@@ -1,6 +1,11 @@
 import "reflect-metadata";
 import { CampaignsController } from "./campaigns.controller";
-import { ConflictError, NotFoundError, TransitionError, ValidationError } from "@/common/errors/domain.error";
+import {
+  ConflictError,
+  NotFoundError,
+  TransitionError,
+  ValidationError,
+} from "@/common/errors/domain.error";
 import { CaslAbilityFactory } from "@/casl/ability.factory";
 import { CHECK_POLICIES_KEY, type PolicyHandler } from "@/casl/check-policies.decorator";
 import { createCampaignSchema } from "./dto/create-campaign.dto";
@@ -56,7 +61,9 @@ describe("CampaignsController", () => {
 
   it("propagates 422 on an illegal status transition", async () => {
     campaigns.updateStatus.mockRejectedValueOnce(new TransitionError("DRAFT -> ENDED not allowed"));
-    await expect(c.updateStatus("c1", { status: "ENDED", version: 0 } as any)).rejects.toBeInstanceOf(TransitionError);
+    await expect(
+      c.updateStatus("c1", { status: "ENDED", version: 0 } as any),
+    ).rejects.toBeInstanceOf(TransitionError);
   });
 
   it("propagates 409 on a stale optimistic-lock update", async () => {
@@ -80,27 +87,43 @@ describe("CampaignsController", () => {
   // DTO validation — the superRefine rules that become 400s.
   it("rejects a campaign whose endsAt is not after startsAt", () => {
     const r = createCampaignSchema.safeParse({
-      name: "x", frequency: "ONCE", startsAt: "2026-12-31", endsAt: "2026-01-01", rewardIds: ["r1"],
+      name: "x",
+      frequency: "ONCE",
+      startsAt: "2026-12-31",
+      endsAt: "2026-01-01",
+      rewardIds: ["r1"],
     });
     expect(r.success).toBe(false);
   });
 
   it("rejects a campaign with no rewards attached", () => {
     const r = createCampaignSchema.safeParse({
-      name: "x", frequency: "ONCE", startsAt: "2026-01-01", endsAt: "2026-12-31", rewardIds: [],
+      name: "x",
+      frequency: "ONCE",
+      startsAt: "2026-01-01",
+      endsAt: "2026-12-31",
+      rewardIds: [],
     });
     expect(r.success).toBe(false);
   });
 
   it("rejects a campaign with maxAge < minAge", () => {
     const r = createCampaignSchema.safeParse({
-      name: "x", frequency: "ONCE", minAge: 40, maxAge: 20, startsAt: "2026-01-01", endsAt: "2026-12-31", rewardIds: ["r1"],
+      name: "x",
+      frequency: "ONCE",
+      minAge: 40,
+      maxAge: 20,
+      startsAt: "2026-01-01",
+      endsAt: "2026-12-31",
+      rewardIds: ["r1"],
     });
     expect(r.success).toBe(false);
   });
 
   it("rejects a status DTO with an unknown status value", () => {
-    expect(updateCampaignStatusSchema.safeParse({ status: "BOGUS", version: 0 }).success).toBe(false);
+    expect(updateCampaignStatusSchema.safeParse({ status: "BOGUS", version: 0 }).success).toBe(
+      false,
+    );
   });
 
   // Route policy predicates — read vs. write split.

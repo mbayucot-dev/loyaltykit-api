@@ -1,7 +1,11 @@
 import { BadRequestException, HttpStatus, NotFoundException } from "@nestjs/common";
 import { GlobalExceptionFilter } from "./global-exception.filter";
 import {
-  ConflictError, ForbiddenError, NotFoundError, TransitionError, ValidationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  TransitionError,
+  ValidationError,
 } from "@/common/errors/domain.error";
 
 function mockHost() {
@@ -18,23 +22,30 @@ describe("GlobalExceptionFilter", () => {
     const { host, res } = mockHost();
     filter.catch(new NotFoundException("nope"), host);
     expect(res.status).toHaveBeenCalledWith(HttpStatus.NOT_FOUND);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      statusCode: 404,
-      code: "NotFoundException",
-      path: "/api/v1/x",
-      requestId: "req-123",
-      timestamp: expect.any(String),
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 404,
+        code: "NotFoundException",
+        path: "/api/v1/x",
+        requestId: "req-123",
+        timestamp: expect.any(String),
+      }),
+    );
   });
 
   it("preserves extra fields like Zod's errors array", () => {
     const { host, res } = mockHost();
-    filter.catch(new BadRequestException({ message: "Validation failed", errors: ["title: required"] }), host);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      code: "BadRequestException",
-      message: "Validation failed",
-      errors: ["title: required"],
-    }));
+    filter.catch(
+      new BadRequestException({ message: "Validation failed", errors: ["title: required"] }),
+      host,
+    );
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: "BadRequestException",
+        message: "Validation failed",
+        errors: ["title: required"],
+      }),
+    );
   });
 
   it.each([
@@ -54,9 +65,11 @@ describe("GlobalExceptionFilter", () => {
     const { host, res } = mockHost();
     filter.catch(new Error("boom"), host);
     expect(res.status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      code: "InternalServerError",
-      message: "Internal server error",
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: "InternalServerError",
+        message: "Internal server error",
+      }),
+    );
   });
 });

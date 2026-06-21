@@ -26,7 +26,10 @@ export class IssuanceService {
   async scheduleDaily(): Promise<number> {
     const now = new Date();
     // Tenant has no RLS, so list tenants then scan each one's campaigns in its own RLS context.
-    const tenants = await this.prisma.tenant.findMany({ where: { deletedAt: null }, select: { id: true } });
+    const tenants = await this.prisma.tenant.findMany({
+      where: { deletedAt: null },
+      select: { id: true },
+    });
 
     let scheduled = 0;
     for (const t of tenants) {

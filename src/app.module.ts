@@ -110,8 +110,6 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     // Wildcard route so the middleware's own URL check handles the /metrics path matching,
     // regardless of whether the global prefix shifts it to /api/metrics.
-    consumer
-      .apply(MetricsAuthMiddleware)
-      .forRoutes({ path: "*", method: RequestMethod.GET });
+    consumer.apply(MetricsAuthMiddleware).forRoutes({ path: "*", method: RequestMethod.GET });
   }
 }

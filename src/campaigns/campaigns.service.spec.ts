@@ -1,11 +1,23 @@
 import { CampaignStatus, Prisma } from "@/generated/prisma/client";
 import { CampaignsService } from "./campaigns.service";
-import { ConflictError, NotFoundError, TransitionError, ValidationError } from "@/common/errors/domain.error";
+import {
+  ConflictError,
+  NotFoundError,
+  TransitionError,
+  ValidationError,
+} from "@/common/errors/domain.error";
 
 const campaign = {
-  id: "c1", tenantId: "t1", status: CampaignStatus.DRAFT, version: 0,
-  frequency: "ONCE", minAge: null, maxAge: null, birthMonth: 6,
-  startsAt: new Date("2026-01-01"), endsAt: new Date("2026-12-31"),
+  id: "c1",
+  tenantId: "t1",
+  status: CampaignStatus.DRAFT,
+  version: 0,
+  frequency: "ONCE",
+  minAge: null,
+  maxAge: null,
+  birthMonth: 6,
+  startsAt: new Date("2026-01-01"),
+  endsAt: new Date("2026-12-31"),
 };
 
 function make() {
@@ -19,9 +31,15 @@ function make() {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       delete: jest.fn().mockResolvedValue(campaign),
     },
-    campaignReward: { deleteMany: jest.fn().mockResolvedValue({}), createMany: jest.fn().mockResolvedValue({}) },
+    campaignReward: {
+      deleteMany: jest.fn().mockResolvedValue({}),
+      createMany: jest.fn().mockResolvedValue({}),
+    },
     reward: { count: jest.fn().mockResolvedValue(1) },
-    member: { count: jest.fn().mockResolvedValue(3), findMany: jest.fn().mockResolvedValue([{ id: "m1" }]) },
+    member: {
+      count: jest.fn().mockResolvedValue(3),
+      findMany: jest.fn().mockResolvedValue([{ id: "m1" }]),
+    },
     $transaction: jest.fn((arg: any) => (Array.isArray(arg) ? Promise.all(arg) : arg(prisma))),
   };
   const tenant: any = {
@@ -46,7 +64,13 @@ describe("CampaignsService", () => {
 
   it("creates a campaign after validating rewards exist", async () => {
     const { service, prisma } = make();
-    await service.create({ name: "C", frequency: "ONCE", startsAt: new Date(), endsAt: new Date(), rewardIds: ["r1"] } as any);
+    await service.create({
+      name: "C",
+      frequency: "ONCE",
+      startsAt: new Date(),
+      endsAt: new Date(),
+      rewardIds: ["r1"],
+    } as any);
     expect(prisma.campaign.create).toHaveBeenCalled();
   });
 
@@ -54,7 +78,13 @@ describe("CampaignsService", () => {
     const { service, prisma } = make();
     prisma.reward.count.mockResolvedValue(0); // none of the requested rewards exist
     await expect(
-      service.create({ name: "C", frequency: "ONCE", startsAt: new Date(), endsAt: new Date(), rewardIds: ["r1"] } as any),
+      service.create({
+        name: "C",
+        frequency: "ONCE",
+        startsAt: new Date(),
+        endsAt: new Date(),
+        rewardIds: ["r1"],
+      } as any),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
@@ -78,7 +108,9 @@ describe("CampaignsService", () => {
 
   it("rejects an illegal status transition", async () => {
     const { service } = make();
-    await expect(service.updateStatus("c1", CampaignStatus.ENDED, 0)).rejects.toBeInstanceOf(TransitionError);
+    await expect(service.updateStatus("c1", CampaignStatus.ENDED, 0)).rejects.toBeInstanceOf(
+      TransitionError,
+    );
   });
 
   it("previews the audience (count + sample)", async () => {

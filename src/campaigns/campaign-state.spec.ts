@@ -11,8 +11,12 @@ describe("campaign-state", () => {
   });
 
   it("rejects illegal transitions", () => {
-    expect(() => assertTransition(CampaignStatus.DRAFT, CampaignStatus.ENDED)).toThrow(TransitionError);
-    expect(() => assertTransition(CampaignStatus.ENDED, CampaignStatus.ACTIVE)).toThrow(TransitionError);
+    expect(() => assertTransition(CampaignStatus.DRAFT, CampaignStatus.ENDED)).toThrow(
+      TransitionError,
+    );
+    expect(() => assertTransition(CampaignStatus.ENDED, CampaignStatus.ACTIVE)).toThrow(
+      TransitionError,
+    );
   });
 
   it("exposes next statuses", () => {

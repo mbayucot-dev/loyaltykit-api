@@ -13,7 +13,10 @@ export class FeatureFlagGuard implements CanActivate {
   ) {}
 
   canActivate(ctx: ExecutionContext): boolean {
-    const flag = this.reflector.getAllAndOverride<FeatureFlag>(FLAG_KEY, [ctx.getHandler(), ctx.getClass()]);
+    const flag = this.reflector.getAllAndOverride<FeatureFlag>(FLAG_KEY, [
+      ctx.getHandler(),
+      ctx.getClass(),
+    ]);
     if (!flag) return true;
     if (!this.flags.isEnabled(flag)) throw new NotFoundException("Feature not available");
     return true;

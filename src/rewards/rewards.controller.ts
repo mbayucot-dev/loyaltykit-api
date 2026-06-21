@@ -1,5 +1,14 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "@/common/guards/jwt-auth.guard";
@@ -45,10 +54,7 @@ export class RewardsController {
   @Patch(":id")
   @CheckPolicies((a) => a.can("update", "Reward"))
   @ApiOperation({ summary: "Update a reward (optimistic-locked via version)" })
-  update(
-    @Param("id") id: string,
-    @Body() dto: UpdateRewardDto,
-  ) {
+  update(@Param("id") id: string, @Body() dto: UpdateRewardDto) {
     return this.rewards.update(id, dto);
   }
 

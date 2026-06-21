@@ -1,4 +1,11 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from "@nestjs/common";
 import { Request, Response } from "express";
 import * as Sentry from "@sentry/node";
 import {
@@ -41,10 +48,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
-      const message = typeof body === "string" ? body : ((body as any).message ?? exception.message);
+      const message =
+        typeof body === "string" ? body : ((body as any).message ?? exception.message);
       const envelope = base(status, message, exception.name);
       // Preserve extra fields (e.g. Zod's `errors` array) without losing the envelope.
-      return res.status(status).json(typeof body === "object" ? { ...envelope, ...body, statusCode: status, code: exception.name } : envelope);
+      return res
+        .status(status)
+        .json(
+          typeof body === "object"
+            ? { ...envelope, ...body, statusCode: status, code: exception.name }
+            : envelope,
+        );
     }
 
     if (exception instanceof DomainError) {

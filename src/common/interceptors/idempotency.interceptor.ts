@@ -1,5 +1,10 @@
 import {
-  CallHandler, ConflictException, ExecutionContext, Injectable, Logger, NestInterceptor,
+  CallHandler,
+  ConflictException,
+  ExecutionContext,
+  Injectable,
+  Logger,
+  NestInterceptor,
 } from "@nestjs/common";
 import { Request, Response } from "express";
 import { Observable, of, from, concatMap, catchError, throwError } from "rxjs";
@@ -51,7 +56,13 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     try {
       await this.prisma.idempotencyKey.create({
-        data: { tenantId, key, statusCode: RESERVED, response: {}, expiresAt: new Date(Date.now() + RESERVATION_TTL_MS) },
+        data: {
+          tenantId,
+          key,
+          statusCode: RESERVED,
+          response: {},
+          expiresAt: new Date(Date.now() + RESERVATION_TTL_MS),
+        },
       });
     } catch {
       throw new ConflictException("Concurrent request with the same Idempotency-Key");
@@ -66,16 +77,30 @@ export class IdempotencyInterceptor implements NestInterceptor {
         if (code >= 200 && code < 300) {
           return from(
             this.prisma.idempotencyKey
-              .update({ where, data: { statusCode: code, response: body as object, expiresAt: new Date(Date.now() + SUCCESS_TTL_MS) } })
+              .update({
+                where,
+                data: {
+                  statusCode: code,
+                  response: body as object,
+                  expiresAt: new Date(Date.now() + SUCCESS_TTL_MS),
+                },
+              })
               .then(() => body)
               .catch(async (e) => {
-                this.logger.error(`failed to persist idempotency replay for ${tenantId}/${key}: ${e}`);
+                this.logger.error(
+                  `failed to persist idempotency replay for ${tenantId}/${key}: ${e}`,
+                );
                 await this.prisma.idempotencyKey.delete({ where }).catch(() => {});
                 return body;
               }),
           );
         }
-        return from(this.prisma.idempotencyKey.delete({ where }).catch(() => {}).then(() => body));
+        return from(
+          this.prisma.idempotencyKey
+            .delete({ where })
+            .catch(() => {})
+            .then(() => body),
+        );
       }),
       catchError((err) => {
         this.prisma.idempotencyKey.delete({ where }).catch(() => {});

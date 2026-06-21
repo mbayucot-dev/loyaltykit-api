@@ -44,7 +44,9 @@ describe("TransactionsController", () => {
     it("allows read for staff roles but honors a DENY override", () => {
       expect(policyOf("findAll")(factory.build("MEMBER"))).toBe(true);
       expect(policyOf("findAll")(factory.build("MANAGER"))).toBe(true);
-      const denied = factory.build("MEMBER", [{ action: "read", subject: "RewardTransaction", effect: "DENY" as any }]);
+      const denied = factory.build("MEMBER", [
+        { action: "read", subject: "RewardTransaction", effect: "DENY" as any },
+      ]);
       expect(policyOf("findAll")(denied)).toBe(false);
     });
   });

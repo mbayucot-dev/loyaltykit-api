@@ -37,7 +37,12 @@ describe("Security regressions (e2e)", () => {
       const slug = `sec-jwt-${Date.now()}`;
       const reg = await http
         .post("/api/v1/auth/register")
-        .send({ email: `${slug}@example.com`, password: "password123", name: "Victim", tenantSlug: slug })
+        .send({
+          email: `${slug}@example.com`,
+          password: "password123",
+          name: "Victim",
+          tenantSlug: slug,
+        })
         .expect(201);
       const victimToken = reg.body.accessToken as string;
       const victimTenantId = reg.body.user.tenantId as string;
@@ -46,7 +51,10 @@ describe("Security regressions (e2e)", () => {
       await http.get("/api/v1/tenants/me").set(auth(victimToken)).expect(200);
 
       // Platform admin soft-deletes the tenant.
-      await http.delete(`/api/v1/tenants/${victimTenantId}`).set(auth(platformAdminToken)).expect(204);
+      await http
+        .delete(`/api/v1/tenants/${victimTenantId}`)
+        .set(auth(platformAdminToken))
+        .expect(204);
 
       // JwtStrategy.validate() now checks tenant.deletedAt on every request — must 401.
       await http.get("/api/v1/tenants/me").set(auth(victimToken)).expect(401);
@@ -56,16 +64,27 @@ describe("Security regressions (e2e)", () => {
       const slug = `sec-refresh-${Date.now()}`;
       const reg = await http
         .post("/api/v1/auth/register")
-        .send({ email: `${slug}@example.com`, password: "password123", name: "Victim2", tenantSlug: slug })
+        .send({
+          email: `${slug}@example.com`,
+          password: "password123",
+          name: "Victim2",
+          tenantSlug: slug,
+        })
         .expect(201);
       const victimTenantId = reg.body.user.tenantId as string;
 
       // Refresh works before soft-delete (consumes first token, re-login for a fresh one).
-      await http.post("/api/v1/auth/refresh").send({ refreshToken: reg.body.refreshToken }).expect(200);
+      await http
+        .post("/api/v1/auth/refresh")
+        .send({ refreshToken: reg.body.refreshToken })
+        .expect(200);
       const fresh = (await loginRaw(`${slug}@example.com`)).body.refreshToken as string;
 
       // Soft-delete.
-      await http.delete(`/api/v1/tenants/${victimTenantId}`).set(auth(platformAdminToken)).expect(204);
+      await http
+        .delete(`/api/v1/tenants/${victimTenantId}`)
+        .set(auth(platformAdminToken))
+        .expect(204);
 
       // rotateFrom() checks tenant.deletedAt — must 401.
       await http.post("/api/v1/auth/refresh").send({ refreshToken: fresh }).expect(401);
@@ -80,7 +99,12 @@ describe("Security regressions (e2e)", () => {
       const slug = `sec-rot-${Date.now()}`;
       const reg = await http
         .post("/api/v1/auth/register")
-        .send({ email: `${slug}@example.com`, password: "password123", name: "Rotator", tenantSlug: slug })
+        .send({
+          email: `${slug}@example.com`,
+          password: "password123",
+          name: "Rotator",
+          tenantSlug: slug,
+        })
         .expect(201);
 
       const res = await http
@@ -101,7 +125,12 @@ describe("Security regressions (e2e)", () => {
       const slug = `sec-grace-${Date.now()}`;
       const reg = await http
         .post("/api/v1/auth/register")
-        .send({ email: `${slug}@example.com`, password: "password123", name: "Grace", tenantSlug: slug })
+        .send({
+          email: `${slug}@example.com`,
+          password: "password123",
+          name: "Grace",
+          tenantSlug: slug,
+        })
         .expect(201);
       const originalToken = reg.body.refreshToken as string;
 
@@ -109,12 +138,18 @@ describe("Security regressions (e2e)", () => {
       await http.post("/api/v1/auth/refresh").send({ refreshToken: originalToken }).expect(200);
 
       // Second use of the original within the grace window — must succeed (returns from head).
-      const graceRes = await http.post("/api/v1/auth/refresh").send({ refreshToken: originalToken }).expect(200);
+      const graceRes = await http
+        .post("/api/v1/auth/refresh")
+        .send({ refreshToken: originalToken })
+        .expect(200);
       expect(graceRes.body.accessToken).toBeDefined();
     });
 
     it("rejects an unknown refresh token", async () => {
-      await http.post("/api/v1/auth/refresh").send({ refreshToken: "not-a-real-token-xyz" }).expect(401);
+      await http
+        .post("/api/v1/auth/refresh")
+        .send({ refreshToken: "not-a-real-token-xyz" })
+        .expect(401);
     });
   });
 

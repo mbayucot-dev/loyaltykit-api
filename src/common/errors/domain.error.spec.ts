@@ -1,5 +1,10 @@
 import {
-  ConflictError, DomainError, ForbiddenError, NotFoundError, TransitionError, ValidationError,
+  ConflictError,
+  DomainError,
+  ForbiddenError,
+  NotFoundError,
+  TransitionError,
+  ValidationError,
 } from "./domain.error";
 
 describe("DomainError hierarchy", () => {

@@ -14,7 +14,13 @@ export class TransactionsService {
   async findAll(
     page = 1,
     limit = 20,
-    opts: { campaignId?: string; memberId?: string; search?: string; type?: string; dir?: string } = {},
+    opts: {
+      campaignId?: string;
+      memberId?: string;
+      search?: string;
+      type?: string;
+      dir?: string;
+    } = {},
   ) {
     page = parsePage(page);
     limit = parseLimit(limit);

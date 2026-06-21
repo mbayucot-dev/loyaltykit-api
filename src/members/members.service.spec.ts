@@ -14,7 +14,10 @@ function make() {
     },
     $transaction: jest.fn((arg: any) => (Array.isArray(arg) ? Promise.all(arg) : arg(prisma))),
   };
-  const tenant: any = { require: () => ({ tenantId: "t1", userId: "u1", role: "ADMIN" }), get: () => ({ tenantId: "t1", userId: "u1" }) };
+  const tenant: any = {
+    require: () => ({ tenantId: "t1", userId: "u1", role: "ADMIN" }),
+    get: () => ({ tenantId: "t1", userId: "u1" }),
+  };
   const audit: any = { record: jest.fn().mockResolvedValue(undefined) };
   return { service: new MembersService(prisma, tenant, audit), prisma, audit };
 }
@@ -50,7 +53,9 @@ describe("MembersService", () => {
   it("rejects creating an email held by an active member", async () => {
     const { service, prisma } = make();
     prisma.member.findFirst.mockResolvedValueOnce({ id: "m9", deletedAt: null });
-    await expect(service.create({ email: "a@b.com", birthDate: new Date() } as any)).rejects.toBeInstanceOf(ConflictError);
+    await expect(
+      service.create({ email: "a@b.com", birthDate: new Date() } as any),
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   it("revives a soft-deleted member instead of failing on the unique email", async () => {
@@ -58,10 +63,12 @@ describe("MembersService", () => {
     prisma.member.findFirst.mockResolvedValueOnce({ id: "m9", deletedAt: new Date() });
     await service.create({ email: "a@b.com", birthDate: new Date("1990-03-20") } as any);
     expect(prisma.member.create).not.toHaveBeenCalled();
-    expect(prisma.member.update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: "m9" },
-      data: expect.objectContaining({ deletedAt: null, birthMonth: 3 }),
-    }));
+    expect(prisma.member.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "m9" },
+        data: expect.objectContaining({ deletedAt: null, birthMonth: 3 }),
+      }),
+    );
   });
 
   it("recomputes birthMonth on update when birthDate changes", async () => {
@@ -80,6 +87,9 @@ describe("MembersService", () => {
   it("soft-deletes a member (preserves the row + ledger)", async () => {
     const { service, prisma } = make();
     await service.remove("m1");
-    expect(prisma.member.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { deletedAt: expect.any(Date) } });
+    expect(prisma.member.update).toHaveBeenCalledWith({
+      where: { id: "m1" },
+      data: { deletedAt: expect.any(Date) },
+    });
   });
 });

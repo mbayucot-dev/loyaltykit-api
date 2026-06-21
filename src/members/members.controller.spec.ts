@@ -56,7 +56,9 @@ describe("MembersController", () => {
 
   // DTO validation (the ZodValidationPipe source) — bad input is a 400 before the service runs.
   it("rejects a create DTO with a malformed email", () => {
-    expect(createMemberSchema.safeParse({ email: "not-an-email", birthDate: "1990-01-01" }).success).toBe(false);
+    expect(
+      createMemberSchema.safeParse({ email: "not-an-email", birthDate: "1990-01-01" }).success,
+    ).toBe(false);
   });
 
   it("rejects a create DTO missing the required birthDate", () => {

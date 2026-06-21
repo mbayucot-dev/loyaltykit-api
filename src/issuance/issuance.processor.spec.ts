@@ -9,15 +9,25 @@ const batchJob = (memberIds: string[], period = "once"): any => ({
 
 function campaignWith(overrides: any = {}) {
   return {
-    id: "c1", tenantId: "t1", status: "ACTIVE", frequency: "ONCE",
-    minAge: null, maxAge: null, birthMonth: null,
-    startsAt: new Date("2000-01-01"), endsAt: new Date("2999-12-31"),
+    id: "c1",
+    tenantId: "t1",
+    status: "ACTIVE",
+    frequency: "ONCE",
+    minAge: null,
+    maxAge: null,
+    birthMonth: null,
+    startsAt: new Date("2000-01-01"),
+    endsAt: new Date("2999-12-31"),
     rewards: [{ reward: { id: "r1", type: "POINTS", pointsValue: 100, deletedAt: null } }],
     ...overrides,
   };
 }
 
-function make(campaign: any, pages: any[][] = [[{ id: "m1" }, { id: "m2" }]], existingKeys: string[] = []) {
+function make(
+  campaign: any,
+  pages: any[][] = [[{ id: "m1" }, { id: "m2" }]],
+  existingKeys: string[] = [],
+) {
   let call = 0;
   const prisma: any = {
     campaign: { findFirst: jest.fn().mockResolvedValue(campaign) },
@@ -26,10 +36,19 @@ function make(campaign: any, pages: any[][] = [[{ id: "m1" }, { id: "m2" }]], ex
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     rewardTransaction: {
-      findMany: jest.fn().mockResolvedValue(existingKeys.map((idempotencyKey) => ({ idempotencyKey }))),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(existingKeys.map((idempotencyKey) => ({ idempotencyKey }))),
       // Returns the actually-inserted rows (mirrors Prisma's createManyAndReturn behaviour).
       createManyAndReturn: jest.fn().mockImplementation(({ data }: any) =>
-        Promise.resolve(data.map((r: any) => ({ memberId: r.memberId, type: r.type, pointsAwarded: r.pointsAwarded })))),
+        Promise.resolve(
+          data.map((r: any) => ({
+            memberId: r.memberId,
+            type: r.type,
+            pointsAwarded: r.pointsAwarded,
+          })),
+        ),
+      ),
     },
     outboxEvent: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn((cb: any) => cb(prisma)),
@@ -43,7 +62,10 @@ function make(campaign: any, pages: any[][] = [[{ id: "m1" }, { id: "m2" }]], ex
   const loyalty: any = {
     applyPointsDeltas: async (tx: any, membersByDelta: Map<number, string[]>) => {
       for (const [delta, ids] of membersByDelta) {
-        await tx.member.updateMany({ where: { id: { in: ids } }, data: { pointsBalance: { increment: delta } } });
+        await tx.member.updateMany({
+          where: { id: { in: ids } },
+          data: { pointsBalance: { increment: delta } },
+        });
       }
     },
   };
@@ -51,7 +73,20 @@ function make(campaign: any, pages: any[][] = [[{ id: "m1" }, { id: "m2" }]], ex
   const dlq: any = { add: jest.fn().mockResolvedValue(undefined) };
   const counter: any = { inc: jest.fn() };
   const histogram: any = { startTimer: jest.fn().mockReturnValue(jest.fn()) };
-  return { processor: new IssuanceProcessor(prisma, tenant, loyalty, queue, dlq, counter, counter, histogram), prisma, queue };
+  return {
+    processor: new IssuanceProcessor(
+      prisma,
+      tenant,
+      loyalty,
+      queue,
+      dlq,
+      counter,
+      counter,
+      histogram,
+    ),
+    prisma,
+    queue,
+  };
 }
 
 describe("IssuanceProcessor — planner (ISSUE_CAMPAIGN)", () => {
@@ -59,17 +94,29 @@ describe("IssuanceProcessor — planner (ISSUE_CAMPAIGN)", () => {
     // Two full pages then a short one → 3 batches.
     const page1 = Array.from({ length: 500 }, (_, i) => ({ id: `a${i}` }));
     const page2 = Array.from({ length: 500 }, (_, i) => ({ id: `b${i}` }));
-    const { processor, prisma, queue } = make(campaignWith({ frequency: "ONCE" }), [page1, page2, [{ id: "c0" }]]);
+    const { processor, prisma, queue } = make(campaignWith({ frequency: "ONCE" }), [
+      page1,
+      page2,
+      [{ id: "c0" }],
+    ]);
 
     const pages = await processor.process(planJob);
 
     expect(pages).toBe(3);
     expect(queue.add).toHaveBeenCalledTimes(3);
     // deterministic jobIds: c1_once_b0, _b1, _b2 (no ':')
-    expect(queue.add.mock.calls.map((c: any[]) => c[2].jobId)).toEqual(["c1_once_b0", "c1_once_b1", "c1_once_b2"]);
+    expect(queue.add.mock.calls.map((c: any[]) => c[2].jobId)).toEqual([
+      "c1_once_b0",
+      "c1_once_b1",
+      "c1_once_b2",
+    ]);
     // first batch carries the right name + payload (campaignId, tenantId, period, memberIds)
     expect(queue.add.mock.calls[0][0]).toBe(ISSUE_BATCH);
-    expect(queue.add.mock.calls[0][1]).toMatchObject({ campaignId: "c1", tenantId: "t1", period: "once" });
+    expect(queue.add.mock.calls[0][1]).toMatchObject({
+      campaignId: "c1",
+      tenantId: "t1",
+      period: "once",
+    });
     expect(queue.add.mock.calls[0][1].memberIds).toHaveLength(500);
     // planner does NO issuance
     expect(prisma.rewardTransaction.createManyAndReturn).not.toHaveBeenCalled();
@@ -115,10 +162,15 @@ describe("IssuanceProcessor — batch worker (ISSUE_BATCH)", () => {
     expect(prisma.rewardTransaction.createManyAndReturn.mock.calls[0][0].data).toHaveLength(2);
     // both members share the same 100-point delta → one updateMany
     expect(prisma.member.updateMany).toHaveBeenCalledTimes(1);
-    expect(prisma.member.updateMany.mock.calls[0][0].data).toEqual({ pointsBalance: { increment: 100 } });
+    expect(prisma.member.updateMany.mock.calls[0][0].data).toEqual({
+      pointsBalance: { increment: 100 },
+    });
     // one outbox event per batch, carrying this batch's issued count
     expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(1);
-    expect(prisma.outboxEvent.create.mock.calls[0][0].data.payload).toEqual({ campaignId: "c1", issued: 2 });
+    expect(prisma.outboxEvent.create.mock.calls[0][0].data.payload).toEqual({
+      campaignId: "c1",
+      issued: 2,
+    });
   });
 
   it("is idempotent — a re-run where all candidates already exist writes nothing", async () => {
@@ -133,7 +185,10 @@ describe("IssuanceProcessor — batch worker (ISSUE_BATCH)", () => {
     const { processor, prisma } = make(campaignWith(), [[]], ["c1:m1:r1:once"]);
     expect(await processor.process(batchJob(["m1", "m2"]))).toBe(1); // m1 already issued, m2 fresh
     expect(prisma.rewardTransaction.createManyAndReturn.mock.calls[0][0].data).toHaveLength(1);
-    expect(prisma.outboxEvent.create.mock.calls[0][0].data.payload).toEqual({ campaignId: "c1", issued: 1 });
+    expect(prisma.outboxEvent.create.mock.calls[0][0].data.payload).toEqual({
+      campaignId: "c1",
+      issued: 1,
+    });
   });
 
   it("returns 0 when the campaign no longer exists", async () => {
@@ -155,15 +210,42 @@ describe("IssuanceProcessor — DLQ", () => {
     const dlqAdd = jest.fn().mockResolvedValue(undefined);
     const dlq: any = { add: dlqAdd };
     const histogram: any = { startTimer: jest.fn().mockReturnValue(jest.fn()) };
-    const proc: any = new IssuanceProcessor({} as any, {} as any, {} as any, {} as any, dlq, counter, counter, histogram);
+    const proc: any = new IssuanceProcessor(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      dlq,
+      counter,
+      counter,
+      histogram,
+    );
 
     // Mid-retry: not exhausted yet.
-    proc.onFailed({ id: "1", name: ISSUE_BATCH, data: { campaignId: "c1" }, attemptsMade: 1, opts: { attempts: 3 } } as any, new Error("x"));
+    proc.onFailed(
+      {
+        id: "1",
+        name: ISSUE_BATCH,
+        data: { campaignId: "c1" },
+        attemptsMade: 1,
+        opts: { attempts: 3 },
+      } as any,
+      new Error("x"),
+    );
     expect(counter.inc).not.toHaveBeenCalled();
     expect(dlqAdd).not.toHaveBeenCalled();
 
     // Exhausted → counted + DLQ enqueue.
-    proc.onFailed({ id: "1", name: ISSUE_BATCH, data: { campaignId: "c1" }, attemptsMade: 3, opts: { attempts: 3 } } as any, new Error("x"));
+    proc.onFailed(
+      {
+        id: "1",
+        name: ISSUE_BATCH,
+        data: { campaignId: "c1" },
+        attemptsMade: 3,
+        opts: { attempts: 3 },
+      } as any,
+      new Error("x"),
+    );
     expect(counter.inc).toHaveBeenCalledTimes(1);
     expect(dlqAdd).toHaveBeenCalledTimes(1);
     const [, dlqData] = dlqAdd.mock.calls[0];

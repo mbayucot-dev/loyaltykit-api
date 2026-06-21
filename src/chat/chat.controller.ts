@@ -27,7 +27,11 @@ export class ChatController {
 
   @Get("messages")
   @ApiQuery({ name: "withUserId", required: true })
-  @ApiQuery({ name: "before", required: false, description: "Oldest loaded message id (load earlier)" })
+  @ApiQuery({
+    name: "before",
+    required: false,
+    description: "Oldest loaded message id (load earlier)",
+  })
   @ApiQuery({ name: "limit", required: false, example: 30 })
   @ApiOperation({ summary: "Get a page of the 1:1 thread (newest first, cursor-paginated)" })
   thread(

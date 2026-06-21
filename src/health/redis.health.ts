@@ -19,7 +19,10 @@ export class RedisHealthIndicator extends HealthIndicator implements OnApplicati
       if (pong !== "PONG") throw new Error(`unexpected reply: ${pong}`);
       return this.getStatus(key, true);
     } catch (e) {
-      throw new HealthCheckError("Redis ping failed", this.getStatus(key, false, { message: String(e) }));
+      throw new HealthCheckError(
+        "Redis ping failed",
+        this.getStatus(key, false, { message: String(e) }),
+      );
     }
   }
 

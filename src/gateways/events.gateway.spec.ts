@@ -44,7 +44,9 @@ describe("EventsGateway", () => {
 
   it("disconnects when the tenant is soft-deleted", async () => {
     const jwt = { verify: jest.fn().mockReturnValue({ sub: "u1", tenantId: "t1" }) };
-    const prisma = { tenant: { findUnique: jest.fn().mockResolvedValue({ deletedAt: new Date() }) } };
+    const prisma = {
+      tenant: { findUnique: jest.fn().mockResolvedValue({ deletedAt: new Date() }) },
+    };
     const gw = makeGateway(jwt, prisma);
     const client = makeClient("good");
     await gw.handleConnection(client);
@@ -62,7 +64,11 @@ describe("EventsGateway", () => {
   });
 
   it("disconnects a client with an invalid token", async () => {
-    const jwt = { verify: jest.fn(() => { throw new Error("bad"); }) };
+    const jwt = {
+      verify: jest.fn(() => {
+        throw new Error("bad");
+      }),
+    };
     const gw = makeGateway(jwt);
     await gw.handleConnection(makeClient("bad"));
   });

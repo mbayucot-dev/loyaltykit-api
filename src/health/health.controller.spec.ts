@@ -6,7 +6,13 @@ describe("HealthController", () => {
     const db = { pingCheck: jest.fn().mockResolvedValue({ database: { status: "up" } }) } as any;
     const redis = { pingCheck: jest.fn().mockResolvedValue({ redis: { status: "up" } }) } as any;
     const prisma = {} as any;
-    return { controller: new HealthController(health, db, redis, prisma), health, db, redis, prisma };
+    return {
+      controller: new HealthController(health, db, redis, prisma),
+      health,
+      db,
+      redis,
+      prisma,
+    };
   };
 
   it("live checks nothing (process-only)", async () => {

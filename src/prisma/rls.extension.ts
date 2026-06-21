@@ -21,7 +21,8 @@ export function rlsExtension(cls: ClsService) {
             if (!tenantId || cls.get<boolean>("rlsInTx")) return op;
 
             const [, result] = await (client as any).$transaction([
-              (client as any).$executeRaw`SELECT set_config('app.current_tenant', ${tenantId}, true)`,
+              (client as any)
+                .$executeRaw`SELECT set_config('app.current_tenant', ${tenantId}, true)`,
               op,
             ]);
             return result;

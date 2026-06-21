@@ -17,7 +17,11 @@ function subYears(now: Date, years: number): Date {
  *   - at least minAge  → born on/before (now - minAge years)
  *   - at most  maxAge  → born after     (now - (maxAge + 1) years)
  */
-export function audienceWhere(tenantId: string, f: AudienceFilter, now: Date): Prisma.MemberWhereInput {
+export function audienceWhere(
+  tenantId: string,
+  f: AudienceFilter,
+  now: Date,
+): Prisma.MemberWhereInput {
   const where: Prisma.MemberWhereInput = { tenantId };
 
   if (f.birthMonth != null) where.birthMonth = f.birthMonth;

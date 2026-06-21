@@ -20,7 +20,12 @@ export const DEAD_LETTER_QUEUE = "dead-letter";
 export type IssueCampaignJob = { campaignId: string; tenantId: string };
 // One page of members to issue. `period` is computed once by the planner so every batch of a
 // run shares the same idempotency bucket regardless of when the worker picks it up.
-export type IssueBatchJob = { campaignId: string; tenantId: string; period: string; memberIds: string[] };
+export type IssueBatchJob = {
+  campaignId: string;
+  tenantId: string;
+  period: string;
+  memberIds: string[];
+};
 
 // Deterministic jobId so a planner retry can't double-enqueue the same page. No ':' — BullMQ
 // disallows it in custom job ids.
@@ -48,6 +53,11 @@ export function periodKey(frequency: CampaignFrequency, now: Date): string {
   }
 }
 
-export function idempotencyKey(campaignId: string, memberId: string, rewardId: string, period: string): string {
+export function idempotencyKey(
+  campaignId: string,
+  memberId: string,
+  rewardId: string,
+  period: string,
+): string {
   return `${campaignId}:${memberId}:${rewardId}:${period}`;
 }

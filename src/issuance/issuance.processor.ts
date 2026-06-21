@@ -11,13 +11,25 @@ import { LoyaltyService } from "@/loyalty/loyalty.service";
 import { audienceWhere } from "@/campaigns/audience";
 import { refCode, REF_PREFIX } from "@/common/ref-code";
 import {
-  BATCH_CONCURRENCY, BATCH_RATE_LIMIT, DEAD_LETTER_QUEUE,
-  ISSUANCE_QUEUE, ISSUE_BATCH, ISSUE_PAGE_SIZE,
-  batchJobId, idempotencyKey, periodKey,
-  type IssueCampaignJob, type IssueBatchJob,
+  BATCH_CONCURRENCY,
+  BATCH_RATE_LIMIT,
+  DEAD_LETTER_QUEUE,
+  ISSUANCE_QUEUE,
+  ISSUE_BATCH,
+  ISSUE_PAGE_SIZE,
+  batchJobId,
+  idempotencyKey,
+  periodKey,
+  type IssueCampaignJob,
+  type IssueBatchJob,
 } from "./issuance.constants";
 
-type RewardRow = { id: string; type: RewardType; pointsValue: number | null; deletedAt: Date | null };
+type RewardRow = {
+  id: string;
+  type: RewardType;
+  pointsValue: number | null;
+  deletedAt: Date | null;
+};
 type AnyJob = IssueCampaignJob | IssueBatchJob;
 
 /**
@@ -44,7 +56,8 @@ export class IssuanceProcessor extends WorkerHost {
     @InjectQueue(DEAD_LETTER_QUEUE) private readonly dlq: Queue,
     @InjectMetric("rewards_issued_total") private readonly rewardsIssued: Counter<string>,
     @InjectMetric("issuance_jobs_failed_total") private readonly jobsFailed: Counter<string>,
-    @InjectMetric("issuance_batch_duration_seconds") private readonly batchDuration: Histogram<string>,
+    @InjectMetric("issuance_batch_duration_seconds")
+    private readonly batchDuration: Histogram<string>,
   ) {
     super();
   }
@@ -62,10 +75,14 @@ export class IssuanceProcessor extends WorkerHost {
     // Move to dead-letter queue for inspection. Fire-and-forget: DLQ enqueue failure must
     // not mask the original error or block the worker event loop.
     this.dlq
-      .add(job.name, {
-        ...job.data,
-        _dlq: { originalQueue: ISSUANCE_QUEUE, originalJobId: job.id, error: err.message },
-      }, { removeOnComplete: false, removeOnFail: false })
+      .add(
+        job.name,
+        {
+          ...job.data,
+          _dlq: { originalQueue: ISSUANCE_QUEUE, originalJobId: job.id, error: err.message },
+        },
+        { removeOnComplete: false, removeOnFail: false },
+      )
       .catch((e: Error) => this.logger.warn(`Failed to enqueue DLQ job: ${e.message}`));
   }
 
@@ -109,7 +126,13 @@ export class IssuanceProcessor extends WorkerHost {
       if (members.length === 0) break;
       lastId = members[members.length - 1].id;
 
-      await this.enqueueBatch(campaignId, tenantId, period, pages, members.map((m) => m.id));
+      await this.enqueueBatch(
+        campaignId,
+        tenantId,
+        period,
+        pages,
+        members.map((m) => m.id),
+      );
       pages++;
 
       if (members.length < ISSUE_PAGE_SIZE) break;
@@ -139,7 +162,12 @@ export class IssuanceProcessor extends WorkerHost {
 
   // Worker: issue one page of members. Re-loads rewards so the batch sees current reward state
   // (the planner doesn't carry them). Returns the number of new rewards written.
-  private async runBatch({ campaignId, tenantId, period, memberIds }: IssueBatchJob): Promise<number> {
+  private async runBatch({
+    campaignId,
+    tenantId,
+    period,
+    memberIds,
+  }: IssueBatchJob): Promise<number> {
     const campaign = await this.prisma.campaign.findFirst({
       where: { id: campaignId, tenantId },
       include: { rewards: { include: { reward: true } } },
@@ -158,7 +186,9 @@ export class IssuanceProcessor extends WorkerHost {
         data: { tenantId, eventType: "REWARD_ISSUED", payload: { campaignId, issued } },
       });
     }
-    this.logger.log(`Campaign ${campaignId}: batch issued ${issued} reward(s) for period ${period}`);
+    this.logger.log(
+      `Campaign ${campaignId}: batch issued ${issued} reward(s) for period ${period}`,
+    );
     return issued;
   }
 
@@ -172,7 +202,11 @@ export class IssuanceProcessor extends WorkerHost {
   ): Promise<number> {
     // Candidate (member, reward) pairs for this page.
     const candidates = memberIds.flatMap((memberId) =>
-      rewards.map((reward) => ({ memberId, reward, key: idempotencyKey(campaignId, memberId, reward.id, period) })),
+      rewards.map((reward) => ({
+        memberId,
+        reward,
+        key: idempotencyKey(campaignId, memberId, reward.id, period),
+      })),
     );
 
     // Skip what's already been issued this period (one query instead of N inserts-that-fail).
@@ -217,7 +251,10 @@ export class IssuanceProcessor extends WorkerHost {
       const deltaByMember = new Map<string, number>();
       for (const row of inserted) {
         if (row.type === RewardType.POINTS && row.pointsAwarded) {
-          deltaByMember.set(row.memberId, (deltaByMember.get(row.memberId) ?? 0) + row.pointsAwarded);
+          deltaByMember.set(
+            row.memberId,
+            (deltaByMember.get(row.memberId) ?? 0) + row.pointsAwarded,
+          );
         }
       }
       const membersByDelta = new Map<number, string[]>();

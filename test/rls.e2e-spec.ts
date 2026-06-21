@@ -43,13 +43,23 @@ describe("RLS / tenant isolation + DB check constraints (e2e integration)", () =
     const ts = Date.now();
     const regA = await http
       .post("/api/v1/auth/register")
-      .send({ email: `rls-a-${ts}@example.com`, password: "password123", name: "RLS-A", tenantSlug: `rls-a-${ts}` })
+      .send({
+        email: `rls-a-${ts}@example.com`,
+        password: "password123",
+        name: "RLS-A",
+        tenantSlug: `rls-a-${ts}`,
+      })
       .expect(201);
     tenantAId = regA.body.user.tenantId;
 
     const regB = await http
       .post("/api/v1/auth/register")
-      .send({ email: `rls-b-${ts}@example.com`, password: "password123", name: "RLS-B", tenantSlug: `rls-b-${ts}` })
+      .send({
+        email: `rls-b-${ts}@example.com`,
+        password: "password123",
+        name: "RLS-B",
+        tenantSlug: `rls-b-${ts}`,
+      })
       .expect(201);
     tenantBId = regB.body.user.tenantId;
 
@@ -107,9 +117,7 @@ describe("RLS / tenant isolation + DB check constraints (e2e integration)", () =
 
     it("a non-existent tenant ID matches zero rows (fail-closed)", async () => {
       const fakeId = "00000000-0000-0000-0000-ffffffffffff";
-      const rows = await tenantService.runAsTenant(fakeId, () =>
-        prisma.member.findMany(),
-      );
+      const rows = await tenantService.runAsTenant(fakeId, () => prisma.member.findMany());
       expect(rows).toHaveLength(0);
     });
 
@@ -118,7 +126,12 @@ describe("RLS / tenant isolation + DB check constraints (e2e integration)", () =
       const tsReward = Date.now();
       const regA2 = await http
         .post("/api/v1/auth/register")
-        .send({ email: `rls-ar-${tsReward}@example.com`, password: "password123", name: "RLS-AR", tenantSlug: `rls-ar-${tsReward}` })
+        .send({
+          email: `rls-ar-${tsReward}@example.com`,
+          password: "password123",
+          name: "RLS-AR",
+          tenantSlug: `rls-ar-${tsReward}`,
+        })
         .expect(201);
       const rls2TenantId = regA2.body.user.tenantId;
 
@@ -126,7 +139,13 @@ describe("RLS / tenant isolation + DB check constraints (e2e integration)", () =
       await http
         .post("/api/v1/rewards")
         .set({ Authorization: `Bearer ${regA2.body.accessToken}` })
-        .send({ name: "Secret Reward", type: "POINTS", pointsValue: 999, validFrom: "2026-01-01", validTo: "2029-12-31" })
+        .send({
+          name: "Secret Reward",
+          type: "POINTS",
+          pointsValue: 999,
+          validFrom: "2026-01-01",
+          validTo: "2029-12-31",
+        })
         .expect(201);
 
       // Querying rewards as tenant A should not see tenant rls2's reward.

@@ -3,7 +3,14 @@ import { AbilityBuilder, createMongoAbility, type MongoAbility } from "@casl/abi
 import { GrantEffect } from "@/generated/prisma/client";
 
 export type Action = "manage" | "create" | "read" | "update" | "delete";
-export type Subject = "Member" | "Reward" | "Campaign" | "RewardTransaction" | "User" | "ChatMessage" | "all";
+export type Subject =
+  | "Member"
+  | "Reward"
+  | "Campaign"
+  | "RewardTransaction"
+  | "User"
+  | "ChatMessage"
+  | "all";
 export type AppAbility = MongoAbility<[Action, Subject]>;
 
 export type Grant = { action: string; subject: string; effect: GrantEffect };

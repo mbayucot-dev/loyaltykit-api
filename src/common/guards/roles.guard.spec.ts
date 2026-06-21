@@ -24,6 +24,8 @@ describe("RolesGuard", () => {
 
   it("throws when the role is insufficient", () => {
     const reflector = { getAllAndOverride: () => [Role.ADMIN] } as unknown as Reflector;
-    expect(() => new RolesGuard(reflector).canActivate(ctxWith({ role: "MEMBER" }))).toThrow(ForbiddenException);
+    expect(() => new RolesGuard(reflector).canActivate(ctxWith({ role: "MEMBER" }))).toThrow(
+      ForbiddenException,
+    );
   });
 });

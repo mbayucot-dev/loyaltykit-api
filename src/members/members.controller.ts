@@ -1,5 +1,15 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards, UseInterceptors,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "@/common/guards/jwt-auth.guard";
@@ -39,7 +49,11 @@ export class MembersController {
   @Post()
   @CheckPolicies((a) => a.can("create", "Member"))
   @UseInterceptors(IdempotencyInterceptor)
-  @ApiHeader({ name: "Idempotency-Key", required: false, description: "De-duplicates retried creates" })
+  @ApiHeader({
+    name: "Idempotency-Key",
+    required: false,
+    description: "De-duplicates retried creates",
+  })
   @ApiOperation({ summary: "Create a member" })
   create(@Body() dto: CreateMemberDto) {
     return this.members.create(dto);
@@ -48,10 +62,7 @@ export class MembersController {
   @Patch(":id")
   @CheckPolicies((a) => a.can("update", "Member"))
   @ApiOperation({ summary: "Update a member" })
-  update(
-    @Param("id") id: string,
-    @Body() dto: UpdateMemberDto,
-  ) {
+  update(@Param("id") id: string, @Body() dto: UpdateMemberDto) {
     return this.members.update(id, dto);
   }
 

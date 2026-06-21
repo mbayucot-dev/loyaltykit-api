@@ -14,13 +14,25 @@ export const createRewardSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.type === RewardType.POINTS && v.pointsValue == null) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pointsValue"], message: "pointsValue is required for POINTS rewards" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["pointsValue"],
+        message: "pointsValue is required for POINTS rewards",
+      });
     }
     if (v.type === RewardType.VOUCHER && !v.voucherValue) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["voucherValue"], message: "voucherValue is required for VOUCHER rewards" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["voucherValue"],
+        message: "voucherValue is required for VOUCHER rewards",
+      });
     }
     if (v.validTo <= v.validFrom) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validTo"], message: "validTo must be after validFrom" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["validTo"],
+        message: "validTo must be after validFrom",
+      });
     }
   });
 

@@ -66,7 +66,13 @@ export class StaffService {
       await tx.permissionGrant.deleteMany({ where: { userId, tenantId } });
       if (dto.grants.length) {
         await tx.permissionGrant.createMany({
-          data: dto.grants.map((g) => ({ tenantId, userId, action: g.action, subject: g.subject, effect: g.effect })),
+          data: dto.grants.map((g) => ({
+            tenantId,
+            userId,
+            action: g.action,
+            subject: g.subject,
+            effect: g.effect,
+          })),
           skipDuplicates: true,
         });
       }

@@ -32,6 +32,12 @@ export class TransactionsController {
     @Query("type") type?: string,
     @Query("dir") dir?: string,
   ) {
-    return this.transactions.findAll(Number(page), Number(limit), { campaignId, memberId, search, type, dir });
+    return this.transactions.findAll(Number(page), Number(limit), {
+      campaignId,
+      memberId,
+      search,
+      type,
+      dir,
+    });
   }
 }

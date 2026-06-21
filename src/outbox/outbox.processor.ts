@@ -34,12 +34,18 @@ export class OutboxProcessor extends WorkerHost {
   onFailed(job: Job<OutboxJob>, err: Error) {
     const exhausted = job.attemptsMade >= (job.opts.attempts ?? 1);
     if (!exhausted) return;
-    this.logger.error(`Outbox event ${job.data.id} (${job.data.eventType}) failed permanently after ${job.attemptsMade} attempts: ${err.message}`);
+    this.logger.error(
+      `Outbox event ${job.data.id} (${job.data.eventType}) failed permanently after ${job.attemptsMade} attempts: ${err.message}`,
+    );
     this.dlq
-      .add(job.name, {
-        ...job.data,
-        _dlq: { originalQueue: OUTBOX_QUEUE, originalJobId: job.id, error: err.message },
-      }, { removeOnComplete: false, removeOnFail: false })
+      .add(
+        job.name,
+        {
+          ...job.data,
+          _dlq: { originalQueue: OUTBOX_QUEUE, originalJobId: job.id, error: err.message },
+        },
+        { removeOnComplete: false, removeOnFail: false },
+      )
       .catch((e: Error) => this.logger.warn(`Failed to enqueue DLQ job: ${e.message}`));
   }
 

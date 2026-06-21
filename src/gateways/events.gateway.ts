@@ -1,7 +1,10 @@
 import { OnApplicationShutdown } from "@nestjs/common";
 import {
-  OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit,
-  WebSocketGateway, WebSocketServer,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  OnGatewayInit,
+  WebSocketGateway,
+  WebSocketServer,
 } from "@nestjs/websockets";
 import { Server, Socket } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
@@ -51,7 +54,10 @@ export class EventsGateway
 
   async handleConnection(client: AppSocket) {
     const token = client.handshake.auth?.token;
-    if (!token) { client.disconnect(); return; }
+    if (!token) {
+      client.disconnect();
+      return;
+    }
 
     try {
       const payload = this.jwt.verify(token, { secret: this.config.getOrThrow("JWT_SECRET") });
@@ -61,7 +67,10 @@ export class EventsGateway
         where: { id: payload.tenantId },
         select: { deletedAt: true },
       });
-      if (!tenant || tenant.deletedAt) { client.disconnect(); return; }
+      if (!tenant || tenant.deletedAt) {
+        client.disconnect();
+        return;
+      }
 
       client.data.userId = payload.sub;
       client.data.tenantId = payload.tenantId;

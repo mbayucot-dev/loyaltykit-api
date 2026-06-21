@@ -8,7 +8,14 @@ import { refCode, REF_PREFIX } from "@/common/ref-code";
 import { parseSort, parsePage, parseLimit } from "@/common/list-params";
 import { assertTransition } from "./campaign-state";
 
-const CAMPAIGN_SORTABLE = ["name", "status", "frequency", "startsAt", "endsAt", "createdAt"] as const;
+const CAMPAIGN_SORTABLE = [
+  "name",
+  "status",
+  "frequency",
+  "startsAt",
+  "endsAt",
+  "createdAt",
+] as const;
 import { audienceWhere } from "./audience";
 import type { CreateCampaignDto } from "./dto/create-campaign.dto";
 import type { UpdateCampaignDto } from "./dto/update-campaign.dto";
@@ -73,7 +80,12 @@ export class CampaignsService {
       },
       include: withRewards,
     });
-    await this.audit.record({ entity: "Campaign", entityId: campaign.id, action: AuditAction.CREATE, changes: dto });
+    await this.audit.record({
+      entity: "Campaign",
+      entityId: campaign.id,
+      action: AuditAction.CREATE,
+      changes: dto,
+    });
     return campaign;
   }
 
@@ -95,11 +107,18 @@ export class CampaignsService {
       }
       if (rewardIds) {
         await tx.campaignReward.deleteMany({ where: { campaignId: id } });
-        await tx.campaignReward.createMany({ data: rewardIds.map((rewardId) => ({ campaignId: id, rewardId })) });
+        await tx.campaignReward.createMany({
+          data: rewardIds.map((rewardId) => ({ campaignId: id, rewardId })),
+        });
       }
       return tx.campaign.findUnique({ where: { id }, include: withRewards });
     });
-    await this.audit.record({ entity: "Campaign", entityId: id, action: AuditAction.UPDATE, changes: { ...fields, ...(rewardIds && { rewardIds }) } });
+    await this.audit.record({
+      entity: "Campaign",
+      entityId: id,
+      action: AuditAction.UPDATE,
+      changes: { ...fields, ...(rewardIds && { rewardIds }) },
+    });
     return result;
   }
 
@@ -115,7 +134,12 @@ export class CampaignsService {
     if (updated.count === 0) {
       throw new ConflictError("Campaign was modified by another request — refresh and try again");
     }
-    await this.audit.record({ entity: "Campaign", entityId: id, action: AuditAction.UPDATE, changes: { status } });
+    await this.audit.record({
+      entity: "Campaign",
+      entityId: id,
+      action: AuditAction.UPDATE,
+      changes: { status },
+    });
     return this.prisma.campaign.findUnique({ where: { id }, include: withRewards });
   }
 

@@ -23,8 +23,14 @@ describe("LoyaltyService", () => {
       await service.applyPointsDeltas(tx, membersByDelta);
 
       expect(tx.member.updateMany).toHaveBeenCalledTimes(2);
-      expect(tx.member.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["m1", "m2"] } }, data: { pointsBalance: { increment: 100 } } });
-      expect(tx.member.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["m3"] } }, data: { pointsBalance: { increment: 50 } } });
+      expect(tx.member.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["m1", "m2"] } },
+        data: { pointsBalance: { increment: 100 } },
+      });
+      expect(tx.member.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["m3"] } },
+        data: { pointsBalance: { increment: 50 } },
+      });
     });
 
     it("is a no-op for an empty delta map", async () => {

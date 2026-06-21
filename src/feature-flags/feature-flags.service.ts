@@ -16,7 +16,8 @@ export class FeatureFlagsService {
   // Snapshot of all flags (handy for a /flags endpoint or client bootstrap).
   all(): Record<FeatureFlag, boolean> {
     const out = {} as Record<FeatureFlag, boolean>;
-    for (const flag of Object.keys(FEATURE_FLAGS) as FeatureFlag[]) out[flag] = this.isEnabled(flag);
+    for (const flag of Object.keys(FEATURE_FLAGS) as FeatureFlag[])
+      out[flag] = this.isEnabled(flag);
     return out;
   }
 }

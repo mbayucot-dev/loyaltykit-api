@@ -25,12 +25,16 @@ describe("CaslAbilityFactory", () => {
   });
 
   it("ALLOW override grants extra ability", () => {
-    const a = factory.build("MEMBER", [{ action: "create", subject: "Campaign", effect: GrantEffect.ALLOW }]);
+    const a = factory.build("MEMBER", [
+      { action: "create", subject: "Campaign", effect: GrantEffect.ALLOW },
+    ]);
     expect(a.can("create", "Campaign")).toBe(true);
   });
 
   it("DENY override revokes ability even when the role allows it", () => {
-    const a = factory.build("MANAGER", [{ action: "delete", subject: "Reward", effect: GrantEffect.DENY }]);
+    const a = factory.build("MANAGER", [
+      { action: "delete", subject: "Reward", effect: GrantEffect.DENY },
+    ]);
     expect(a.can("delete", "Reward")).toBe(false);
     expect(a.can("update", "Reward")).toBe(true);
   });

@@ -18,7 +18,11 @@ function make(handlers: any[]) {
     get: jest.fn().mockResolvedValue(null), // cache miss → reads prisma
     set: jest.fn().mockResolvedValue(undefined),
   };
-  return { guard: new PoliciesGuard(reflector, new CaslAbilityFactory(), prisma, cache), prisma, cache };
+  return {
+    guard: new PoliciesGuard(reflector, new CaslAbilityFactory(), prisma, cache),
+    prisma,
+    cache,
+  };
 }
 
 describe("PoliciesGuard", () => {
@@ -34,7 +38,9 @@ describe("PoliciesGuard", () => {
 
   it("forbids when the ability does not satisfy the policy", async () => {
     const { guard } = make([(a: any) => a.can("manage", "User")]);
-    await expect(guard.canActivate(ctxFor({ id: "u1", role: "MEMBER" }))).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(ctxFor({ id: "u1", role: "MEMBER" }))).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it("forbids when there is no authenticated user", async () => {
@@ -52,6 +58,8 @@ describe("PoliciesGuard", () => {
   it("reads grants scoped to the user's tenant on a cache miss", async () => {
     const { guard, prisma } = make([(a: any) => a.can("read", "Member")]);
     await guard.canActivate(ctxFor({ id: "u1", role: "MEMBER", tenantId: "t1" }));
-    expect(prisma.permissionGrant.findMany).toHaveBeenCalledWith({ where: { userId: "u1", tenantId: "t1" } });
+    expect(prisma.permissionGrant.findMany).toHaveBeenCalledWith({
+      where: { userId: "u1", tenantId: "t1" },
+    });
   });
 });

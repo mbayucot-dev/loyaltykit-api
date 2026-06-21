@@ -12,7 +12,10 @@ describe("Loyalty Showcase (e2e)", () => {
   let http: ReturnType<typeof request>;
 
   const login = async (email: string) => {
-    const res = await http.post("/api/v1/auth/login").send({ email, password: "password123" }).expect(201);
+    const res = await http
+      .post("/api/v1/auth/login")
+      .send({ email, password: "password123" })
+      .expect(201);
     return res.body.accessToken as string;
   };
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -32,13 +35,19 @@ describe("Loyalty Showcase (e2e)", () => {
 
   describe("auth", () => {
     it("logs in the platform admin", async () => {
-      const res = await http.post("/api/v1/auth/login").send({ email: "admin@acme.com", password: "password123" }).expect(201);
+      const res = await http
+        .post("/api/v1/auth/login")
+        .send({ email: "admin@acme.com", password: "password123" })
+        .expect(201);
       expect(res.body.accessToken).toBeDefined();
       expect(res.body.refreshToken).toBeDefined();
     });
 
     it("rejects bad credentials with 401", async () => {
-      await http.post("/api/v1/auth/login").send({ email: "admin@acme.com", password: "wrongpassword" }).expect(401);
+      await http
+        .post("/api/v1/auth/login")
+        .send({ email: "admin@acme.com", password: "wrongpassword" })
+        .expect(401);
     });
   });
 
@@ -56,8 +65,12 @@ describe("Loyalty Showcase (e2e)", () => {
       expect(res.body.user.impersonating).toBe(true);
 
       // The impersonation is recorded against the target User entity, in the acme tenant.
-      const log = (await http.get(`/api/v1/audit?entity=User&entityId=${target.id}`).set(auth(adminToken))).body;
-      const entry = log.find((e: any) => e.changes?.impersonation?.reason === "e2e support session");
+      const log = (
+        await http.get(`/api/v1/audit?entity=User&entityId=${target.id}`).set(auth(adminToken))
+      ).body;
+      const entry = log.find(
+        (e: any) => e.changes?.impersonation?.reason === "e2e support session",
+      );
       expect(entry).toBeDefined();
       expect(entry.changes.impersonation.actorEmail).toBe("admin@acme.com");
     });
@@ -66,7 +79,11 @@ describe("Loyalty Showcase (e2e)", () => {
       const adminToken = await login("admin@acme.com");
       const users = (await http.get("/api/v1/auth/users").set(auth(adminToken))).body;
       const target = users.find((u: any) => u.email === "manager@acme.com");
-      await http.post("/api/v1/auth/impersonate").set(auth(adminToken)).send({ userId: target.id, reason: "" }).expect(400);
+      await http
+        .post("/api/v1/auth/impersonate")
+        .set(auth(adminToken))
+        .send({ userId: target.id, reason: "" })
+        .expect(400);
     });
 
     it("forbids a tenant ADMIN who is not a platform admin", async () => {
@@ -100,7 +117,13 @@ describe("Loyalty Showcase (e2e)", () => {
       const res = await http
         .post("/api/v1/rewards")
         .set(auth(token))
-        .send({ name: "E2E Points", type: "POINTS", pointsValue: 50, validFrom: "2026-01-01", validTo: "2026-12-31" })
+        .send({
+          name: "E2E Points",
+          type: "POINTS",
+          pointsValue: 50,
+          validFrom: "2026-01-01",
+          validTo: "2026-12-31",
+        })
         .expect(201);
       rewardId = res.body.id;
       expect(res.body.type).toBe("POINTS");
@@ -115,7 +138,11 @@ describe("Loyalty Showcase (e2e)", () => {
     });
 
     it("previews a campaign audience by birth month", async () => {
-      const res = await http.post("/api/v1/campaigns/preview-audience").set(auth(token)).send({ birthMonth: 6 }).expect(200);
+      const res = await http
+        .post("/api/v1/campaigns/preview-audience")
+        .set(auth(token))
+        .send({ birthMonth: 6 })
+        .expect(200);
       expect(res.body.count).toBeGreaterThanOrEqual(4); // 4 June birthdays seeded
     });
 
@@ -123,7 +150,14 @@ describe("Loyalty Showcase (e2e)", () => {
       const create = await http
         .post("/api/v1/campaigns")
         .set(auth(token))
-        .send({ name: "E2E Birthday", frequency: "MONTHLY", birthMonth: 6, startsAt: "2026-01-01", endsAt: "2026-12-31", rewardIds: [rewardId] })
+        .send({
+          name: "E2E Birthday",
+          frequency: "MONTHLY",
+          birthMonth: 6,
+          startsAt: "2026-01-01",
+          endsAt: "2026-12-31",
+          rewardIds: [rewardId],
+        })
         .expect(201);
       campaignId = create.body.id;
       campaignVersion = create.body.version;
@@ -142,7 +176,13 @@ describe("Loyalty Showcase (e2e)", () => {
       const create = await http
         .post("/api/v1/campaigns")
         .set(auth(token))
-        .send({ name: "E2E Draft", frequency: "ONCE", startsAt: "2026-01-01", endsAt: "2026-12-31", rewardIds: [rewardId] })
+        .send({
+          name: "E2E Draft",
+          frequency: "ONCE",
+          startsAt: "2026-01-01",
+          endsAt: "2026-12-31",
+          rewardIds: [rewardId],
+        })
         .expect(201);
       await http
         .patch(`/api/v1/campaigns/${create.body.id}/status`)
@@ -158,7 +198,9 @@ describe("Loyalty Showcase (e2e)", () => {
       await http.post(`/api/v1/campaigns/${campaignId}/run`).set(auth(token)).expect(202);
 
       const issued = await pollUntil(async () => {
-        const res = await http.get(`/api/v1/transactions?campaignId=${campaignId}`).set(auth(token));
+        const res = await http
+          .get(`/api/v1/transactions?campaignId=${campaignId}`)
+          .set(auth(token));
         return res.body.total >= 4 ? res.body.total : null;
       });
       expect(issued).toBeGreaterThanOrEqual(4);
@@ -168,7 +210,9 @@ describe("Loyalty Showcase (e2e)", () => {
       // batch round-trip, then assert it settled at the same total (not doubled).
       await http.post(`/api/v1/campaigns/${campaignId}/run`).set(auth(token)).expect(202);
       const settled = await pollUntil(async () => {
-        const res = await http.get(`/api/v1/transactions?campaignId=${campaignId}`).set(auth(token));
+        const res = await http
+          .get(`/api/v1/transactions?campaignId=${campaignId}`)
+          .set(auth(token));
         // give the two-phase re-run time to flush; bail out once it stays at `issued`.
         return res.body.total === issued ? res.body.total : null;
       });
@@ -179,14 +223,22 @@ describe("Loyalty Showcase (e2e)", () => {
       // The campaign rewarded POINTS. For every member who got a POINTS transaction, their
       // cached balance must equal the sum of their awarded points — the invariant the
       // LoyaltyService single-writer + reconciliation guarantee.
-      const txns = (await http.get(`/api/v1/transactions?campaignId=${campaignId}&type=POINTS&limit=100`).set(auth(token))).body.data;
+      const txns = (
+        await http
+          .get(`/api/v1/transactions?campaignId=${campaignId}&type=POINTS&limit=100`)
+          .set(auth(token))
+      ).body.data;
       expect(txns.length).toBeGreaterThanOrEqual(4);
 
       const members = (await http.get("/api/v1/members?limit=100").set(auth(token))).body.data;
       const balanceById = new Map<string, number>(members.map((m: any) => [m.id, m.pointsBalance]));
 
       for (const memberId of new Set<string>(txns.map((t: any) => t.member.id))) {
-        const mine = (await http.get(`/api/v1/transactions?memberId=${memberId}&type=POINTS&limit=100`).set(auth(token))).body.data;
+        const mine = (
+          await http
+            .get(`/api/v1/transactions?memberId=${memberId}&type=POINTS&limit=100`)
+            .set(auth(token))
+        ).body.data;
         const expected = mine.reduce((sum: number, t: any) => sum + (t.pointsAwarded ?? 0), 0);
         expect(balanceById.get(memberId)).toBe(expected);
       }
@@ -200,8 +252,13 @@ describe("Loyalty Showcase (e2e)", () => {
       const globex = tenants.find((t: any) => t.slug === "globex");
 
       const acmeCount = (await http.get("/api/v1/members").set(auth(adminToken))).body.total;
-      const sw = await http.post("/api/v1/auth/switch-tenant").set(auth(adminToken)).send({ tenantId: globex.id }).expect(200);
-      const globexCount = (await http.get("/api/v1/members").set(auth(sw.body.accessToken))).body.total;
+      const sw = await http
+        .post("/api/v1/auth/switch-tenant")
+        .set(auth(adminToken))
+        .send({ tenantId: globex.id })
+        .expect(200);
+      const globexCount = (await http.get("/api/v1/members").set(auth(sw.body.accessToken))).body
+        .total;
       expect(globexCount).not.toBe(acmeCount);
     });
 
@@ -221,7 +278,11 @@ describe("Loyalty Showcase (e2e)", () => {
 
       // Switch to globex and POST with the SAME key — must create a fresh globex member,
       // not replay acme's cached response (the cross-tenant leak this guards against).
-      const sw = await http.post("/api/v1/auth/switch-tenant").set(auth(adminToken)).send({ tenantId: globex.id }).expect(200);
+      const sw = await http
+        .post("/api/v1/auth/switch-tenant")
+        .set(auth(adminToken))
+        .send({ tenantId: globex.id })
+        .expect(200);
       const globexMember = await http
         .post("/api/v1/members")
         .set(auth(sw.body.accessToken))
@@ -238,7 +299,13 @@ describe("Loyalty Showcase (e2e)", () => {
       await http
         .post("/api/v1/rewards")
         .set(auth(staff))
-        .send({ name: "nope", type: "POINTS", pointsValue: 1, validFrom: "2026-01-01", validTo: "2026-12-31" })
+        .send({
+          name: "nope",
+          type: "POINTS",
+          pointsValue: 1,
+          validFrom: "2026-01-01",
+          validTo: "2026-12-31",
+        })
         .expect(403);
     });
   });

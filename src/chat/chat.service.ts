@@ -57,7 +57,11 @@ export class ChatService {
     const { tenantId } = this.tenant.require();
     const where = { tenantId, recipientId: currentUserId, readAt: null };
     const total = await this.prisma.chatMessage.count({ where });
-    const grouped = await this.prisma.chatMessage.groupBy({ by: ["senderId"], where, _count: { _all: true } });
+    const grouped = await this.prisma.chatMessage.groupBy({
+      by: ["senderId"],
+      where,
+      _count: { _all: true },
+    });
     const byUser: Record<string, number> = {};
     for (const g of grouped) byUser[g.senderId] = g._count._all;
     return { total, byUser };
@@ -67,7 +71,9 @@ export class ChatService {
     const { tenantId } = this.tenant.require();
     if (dto.recipientId === currentUserId) throw new ValidationError("Cannot message yourself");
 
-    const recipient = await this.prisma.user.findFirst({ where: { id: dto.recipientId, tenantId } });
+    const recipient = await this.prisma.user.findFirst({
+      where: { id: dto.recipientId, tenantId },
+    });
     if (!recipient) throw new NotFoundError("Recipient not found");
 
     const message = await this.prisma.chatMessage.create({

@@ -48,7 +48,9 @@ describe("RewardsService", () => {
     const { service, cache, audit } = make();
     await service.create({ name: "x", type: "POINTS", pointsValue: 10 } as any);
     expect(cache.invalidate).toHaveBeenCalledWith("rewards:t1");
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ entity: "Reward", action: "CREATE" }));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ entity: "Reward", action: "CREATE" }),
+    );
   });
 
   it("creates a reward", async () => {
@@ -78,6 +80,9 @@ describe("RewardsService", () => {
   it("soft-deletes", async () => {
     const { service, prisma } = make();
     await service.remove("r1");
-    expect(prisma.reward.update).toHaveBeenCalledWith({ where: { id: "r1" }, data: { deletedAt: expect.any(Date) } });
+    expect(prisma.reward.update).toHaveBeenCalledWith({
+      where: { id: "r1" },
+      data: { deletedAt: expect.any(Date) },
+    });
   });
 });
