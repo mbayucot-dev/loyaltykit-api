@@ -6,7 +6,7 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: loyaltykit
-      POSTGRES_PASSWORD: loyaltykit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loyaltykit}
       POSTGRES_DB: loyaltykit_dev
       POSTGRES_HOST_AUTH_METHOD: md5
     ports:
@@ -32,15 +32,16 @@ services:
   # Connection pooler (prod only). Transaction-pools app connections so a multi-instance
   # API can't exhaust Postgres max_connections. Connects as loyaltykit_app — the
   # RLS-enforced app role — so app traffic always flows api -> pgbouncer -> postgres as
-  # that role, never the owner (migrations skip the pooler via DIRECT_URL).
+  # that role, never the owner (migrations skip the pooler via the migrate service).
   pgbouncer:
     profiles: ["prod"]
-    image: edoburu/pgbouncer:latest
+    # Pinned to avoid breaking changes from :latest. Bump deliberately after reviewing changelog.
+    image: edoburu/pgbouncer:1.23.1
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: loyaltykit_app
-      DB_PASSWORD: loyaltykit_app_pw
+      DB_PASSWORD: ${LOYALTYKIT_APP_PW:-loyaltykit_app_pw}
       DB_NAME: loyaltykit_dev
       POOL_MODE: transaction
       AUTH_TYPE: md5
@@ -53,17 +54,37 @@ services:
       postgres:
         condition: service_healthy
 
+  # Migration job (prod only). Runs `prisma migrate deploy` once as the DB owner, then
+  # exits. The `api` service waits for this to complete successfully before starting, so
+  # the app role (loyaltykit_app) is never given owner-level DB access.
+  #
+  # Uses the `migrate` Dockerfile stage which keeps the prisma CLI devDep available;
+  # the `runner` stage (used by `api`) prunes devDeps and never runs migrations.
+  migrate:
+    profiles: ["prod"]
+    build:
+      context: .
+      target: migrate
+    environment:
+      # Owner connection — bypasses RLS, has CREATEDB and migration privileges.
+      DIRECT_URL: postgresql://loyaltykit:${POSTGRES_PASSWORD:-loyaltykit}@postgres:5432/loyaltykit_dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   # Containerized API (prod only). Local dev runs NestJS on the host (`make api`) against
   # the containers above, so the default `up -d` skips this. Run with `--profile prod`.
   api:
     profiles: ["prod"]
-    build: .
+    build:
+      context: .
+      target: runner
     environment:
-      # Runtime as loyaltykit_app through PgBouncer, so RLS is enforced. ?pgbouncer=true
-      # disables prepared statements (incompatible with transaction pooling).
-      DATABASE_URL: postgresql://loyaltykit_app:loyaltykit_app_pw@pgbouncer:6432/loyaltykit_dev?pgbouncer=true&connection_limit=10
-      # Migrations as owner, direct to Postgres (bypasses pooler and RLS). Runs at boot.
-      DIRECT_URL: postgresql://loyaltykit:loyaltykit@postgres:5432/loyaltykit_dev
+      # Runtime as loyaltykit_app through PgBouncer — RLS enforced, no owner access.
+      # ?pgbouncer=true disables prepared statements (incompatible with transaction pooling).
+      DATABASE_URL: postgresql://loyaltykit_app:${LOYALTYKIT_APP_PW:-loyaltykit_app_pw}@pgbouncer:6432/loyaltykit_dev?pgbouncer=true&connection_limit=10
+      # DIRECT_URL intentionally absent: the app role must not have owner-level DB access.
       REDIS_URL: redis://redis:6379
       # Inject from a secret manager in prod. Empty default keeps Compose parseable (it
       # interpolates every service regardless of profile); the env schema requires >= 32
@@ -76,6 +97,8 @@ services:
     ports:
       - "4001:4001"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       pgbouncer:
