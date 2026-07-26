@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # SHA-pinned to prevent tag-moving supply-chain attacks. Update SHAs when bumping major versions.
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -70,7 +70,7 @@ jobs:
       NODE_ENV: test
     steps:
       # SHA-pinned to prevent tag-moving supply-chain attacks. Update SHAs when bumping major versions.
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
